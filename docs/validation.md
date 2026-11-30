@@ -793,3 +793,23 @@ claim:
 What would decide it: an SR-0 test on a production 32X (unmask all interrupts before
 touching the FRT, and see whether the level-1 handler runs at once), or the same test on
 a dev unit.
+
+## What ran, the instruction level (2026-11-30, branch `timing-level`)
+
+The second timing level (docs/timing.md, "The instruction level"; `instruction.py`) and the
+`sdram_refresh` option. Rung 3i, `tests/test_instruction.py`, 156 tests: every one of the 142
+forms at its PM table 7.2 states on one-state memory with code in the cache; the eight
+conditional-branch cases at table A.50's counts; an access's and a fetch's extra states; the
+exception sequences' 9 and 8; register-only code equal at both levels; PM figure 7.5 at
+5 + 2 + 1 = 8 (PM: 7 for the three; the pipeline level 6, C14); MULS.W then STS MACL without the
+multiplier's wait; the same data cycles in the same order as the pipeline level; no refresh
+cycle with `sdram_refresh=False`. Recorded, not passed: 32xspd's cached-read loop at 9 states
+an iteration (pipeline level and the real 32X: 11).
+
+**The default is unchanged.** PyPy 3.11.15, the tree of 9817fc8 against this branch: `pytest`
+1,073 passed before, 1,229 after (the 156 new; every earlier test the same); `pytest -m slow`
+(the rung-1 corpus and the MAME replays) 6 passed both; ruff clean. The pipeline level's
+methods are not edited: the constructor binds the instruction level's three methods over
+`step`, `_ma_next` and `_exception` on the instance only when `timing="instruction"`.
+sega32x-python's gate on its cycle profile, which runs this core, is its byte-identical check
+(its docs/status.md).

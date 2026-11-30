@@ -27,6 +27,12 @@ Python (docs/handler-subset.md), checked on the syntax tree by
 `tests/test_handler_subset.py`, so a cached interpreter or a generator can read them as
 data. TAS.B's bus work moved into a bus method, `_tas8`, with byte-identical traces.
 FTOA's reset level is tagged (DOC for the chip, HYPOTHESIS for the 32X: decision B6).
+**Instruction timing level (2026-11-30):** `SH7604(..., timing="instruction")` is a second,
+coarser level a board may choose: each instruction its PM table 7.2 states plus its accesses'
+extra states, no stage scheduler, the same bus cycles at the instruction's time (DOC;
+docs/timing.md, "The instruction level"; rung 3i). The default, `"pipeline"`, is unchanged and
+stays the specification. `sdram_refresh=False` leaves the BSC's refresh cycles out. Both are for
+sega32x-python's coarse profile.
 `src/sh2_python` is the SH7604: the SH-2 CPU (all 142 forms, delay slots,
 exceptions, interrupts) with the cache, BSC, INTC, DMAC, DIVU, FRT (FTOA), WDT,
 SCI and power-down as modules beside it (the UBC is a register map only), and the
@@ -55,7 +61,7 @@ states = chip.step()              # one instruction or exception sequence
 ```sh
 python -m sh2_python ROM.bin                        # the minimal harness: run, print R0
 python -m sh2_python ROM.bin --console              # the line debugger
-pytest                                              # rungs 0-4 (fast); -m slow for all of it
+pytest                                              # rungs 0-4 and 3i (fast); -m slow for all of it
 ```
 
 The documents in [`docs/`](docs/README.md) gather what the build needs, each fact

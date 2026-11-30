@@ -76,6 +76,9 @@ ends, as one ``read(address, width, REFRESH)`` call at the first SDRAM area's ba
 address (value ignored); it holds the bus for its states and closes every bank. A
 request made while one waits replaces it (HM 7.2.7). In slave mode RFSH "is always
 handled as 0" (HM 7.2.4), so only the master refreshes. RTCNT and RTCSR are read live.
+A chip built with ``sdram_refresh=False`` (``refresh`` here) makes no refresh request at
+all, whatever MCR says: a board's coarser profile, not hardware (RTCNT, CMF and CMI still
+count as above).
 
 Not modelled (each changes timing only): DRAM, pseudo-SRAM and burst-ROM cycle shapes
 (HM 7.6-7.8) and their refresh (those areas stay ordinary cycles), self-refresh (RMD =
@@ -128,9 +131,12 @@ class BSC(LongwordModule):
         Register(RTCOR, "RTCOR", 16, 0x0000),
     )
 
-    def __init__(self, chip: object, *, slave: bool, area0_width: int) -> None:
+    def __init__(self, chip: object, *, slave: bool, area0_width: int,
+                 refresh: bool = True) -> None:  # fmt: skip
         super().__init__(chip)
         self.slave = slave
+        #: Whether refresh requests are made at all (the chip's ``sdram_refresh``).
+        self.refresh = refresh
         self.area0_width = area0_width
         self.regs = {r.address: 0 for r in self.REGISTERS}
         # The lists below are updated in place, so the chip can hold references to them.
@@ -355,6 +361,8 @@ class BSC(LongwordModule):
         mcr = self.regs[MCR]
         if self.slave or mcr & 0x000C != 0x0008 or not (self.sdram[2] or self.sdram[3]):
             self.refresh_at = NEVER  # RFSH = 0 (always, in slave mode), or RMD = 1
+        elif not self.refresh:
+            self.refresh_at = NEVER  # the chip was built without refresh cycles
         else:
             self.refresh_at = self._next_match()
         chip = self.chip

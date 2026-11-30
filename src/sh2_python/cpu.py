@@ -37,8 +37,9 @@ from sh2_python.cache import Cache
 from sh2_python.divu import DIVU
 from sh2_python.dmac import DMAC
 from sh2_python.frt import FRT
+from sh2_python.instruction import InstructionMixin
 from sh2_python.intc import INTC
-from sh2_python.pipeline import EXCEPTIONS, PLANS, PR_BIT, PipelineMixin, Plan
+from sh2_python.pipeline import CLASSES, EXCEPTIONS, PLANS, PR_BIT, PipelineMixin, Plan
 from sh2_python.power import Power
 from sh2_python.sci import SCI
 from sh2_python.state import ChipState
@@ -129,6 +130,11 @@ def _build_tables() -> tuple[list[str], list[Plan], list[int], list[int], bytear
 
 
 _NAMES, _PLANS, _LOAD_DEST, _USES, _SLOT_ILLEGAL, _BLOCKS = _build_tables()
+#: The instruction level's states per opcode (instruction.py): PM table 7.2's, by the class
+#: each opcode's plan names (an undefined code's is the illegal sequence's).
+_STATES = [{**CLASSES, **EXCEPTIONS}[plan.name].states for plan in _PLANS]
+#: The timing levels a chip can be built with (instruction.py, pipeline.py).
+TIMING_LEVELS = ("pipeline", "instruction")
 
 
 class _LazyTable:
@@ -155,6 +161,7 @@ class SH7604(
     SystemMixin,
     CoreMixin,
     PipelineMixin,
+    InstructionMixin,
 ):
     """The Hitachi SH7604: an SH-2 CPU with cache, DMAC, DIVU, FRT, WDT, SCI, BSC, INTC, UBC.
 
@@ -171,6 +178,14 @@ class SH7604(
       (HM 7.2.2 note). Default 32.
     * ``undefined``: the value given at reset to the registers HM table 2.1 calls
       undefined (R0-R14, GBR, MACH, MACL, PR, SR's M Q S T). Default 0 (U19).
+    * ``timing``: ``"pipeline"`` (the default: PM section 7's stage scheduler,
+      ``pipeline.py``) or ``"instruction"`` (each instruction its PM table 7.2 states plus
+      its accesses' extra states, no scheduler: ``instruction.py``). Chosen per board, at
+      construction; the bus cycles are the same kinds in the same order at either level,
+      their times differ.
+    * ``sdram_refresh``: whether the BSC makes its auto-refresh cycles (HM 7.5.7). Default
+      True. False is a board's coarser profile: RTCNT and CMI still count, no refresh cycle
+      is made and no bank is closed by one (bsc.py).
     * ``observe``, ``on_ftoa``, ``on_ftob``, ``on_dack``, ``on_txd``, ``on_wdtovf``: the
       optional callables of the module docstring.
 
@@ -193,6 +208,8 @@ class SH7604(
         mode: str = "master",
         area0_width: int = 32,
         undefined: int = 0,
+        timing: str = "pipeline",
+        sdram_refresh: bool = True,
         observe: Callable[[int, int, int], None] | None = None,
         on_ftoa: Callable[[int, int], None] | None = None,
         on_ftob: Callable[[int, int], None] | None = None,
@@ -206,6 +223,8 @@ class SH7604(
             raise ValueError('mode must be "master" or "slave"')
         if area0_width not in (8, 16, 32):
             raise ValueError("area0_width must be 8, 16 or 32")
+        if timing not in TIMING_LEVELS:
+            raise ValueError('timing must be "pipeline" or "instruction"')
         for name, value in (("observe", observe), ("on_ftoa", on_ftoa), ("on_ftob", on_ftob),
                             ("on_dack", on_dack), ("on_txd", on_txd),
                             ("on_wdtovf", on_wdtovf)):  # fmt: skip
@@ -256,7 +275,8 @@ class SH7604(
 
         # The modules (HM 1.1), each beside the CPU.
         self.cache = Cache(self)
-        self.bsc = BSC(self, slave=mode == "slave", area0_width=area0_width)
+        self.bsc = BSC(self, slave=mode == "slave", area0_width=area0_width,
+                       refresh=sdram_refresh)  # fmt: skip
         self.intc = INTC(self)
         self.ubc = UBC(self)
         self.dmac = DMAC(self)
@@ -286,6 +306,17 @@ class SH7604(
         #: A list to receive the scheduler's events (tests, tools), or None.
         self.pipeline_log: list | None = None
         self._pipeline_reset()
+
+        # The timing level (instruction.py): the default runs the pipeline level's methods
+        # untouched; "instruction" binds its own three over them on this instance.
+        self.timing = timing
+        self._states = _STATES
+        self._exception_states = {name: EXCEPTIONS[name].states for name in EXCEPTIONS}
+        self._instruction_reset()
+        if timing == "instruction":
+            self.step = self._step_instruction
+            self._ma_next = self._ma_next_instruction
+            self._exception = self._exception_instruction
 
     # -- the on-chip register map ------------------------------------------------------
 

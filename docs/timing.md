@@ -228,6 +228,44 @@ Simplified or not yet modelled (later rungs; each changes timing only):
   Synchronous DRAM cycles and auto-refresh are built ("Synchronous DRAM" below).
 - A `BT`/`BF` whose target is the next instruction counts as not taken.
 
+## The instruction level (2026-11-30; `src/sh2_python/instruction.py`)
+
+A second, coarser timing level a board may choose instead of the scheduler:
+`SH7604(..., timing="instruction")` (default `"pipeline"`, everything above). It exists
+for sega32x-python's coarse profile (Aubrey, 2026-11-30: the 32X ran at about half speed
+on his phone; the ablation study that measured it is emulator-lineage's
+scratch-32x-ablation/REPORT.md). It is the charter's "instruction" modelling level: a model
+of its own, judged against the pipeline level by the board that uses it, not a faster way to
+run the pipeline. The pipeline level stays the specification of the chip's timing.
+
+- **The rule** (DOC: PM table 7.2 and table A.50, SH-2 column, counted as PM 7.3 counts).
+  An instruction lasts its table states (`pipeline.CLASSES[...].states`), plus 2 for a taken
+  `BT`/`BF` and 1 for a taken `BT/S`/`BF/S`, plus each access's states beyond one, plus a new
+  longword fetch's states beyond one; or, if longer, the time its accesses took back to back
+  (the fetch, then the data accesses). An exception sequence lasts PM figures 7.95-7.97's
+  EX-to-handler states (9, or 8 for an illegal instruction) plus its accesses' extra states.
+- **The same bus.** Every access goes through the same cache, BSC, write buffer, refresh and
+  DMAC as at the pipeline level, in the same order, at the clock the instruction has reached
+  (the fetch first, then the data accesses as the handler makes them). Data cycles are
+  identical in kind and order (tests/test_instruction.py); their times differ.
+- **Left out** (each modelled at the pipeline level): overrun fetches (U11: those cycles and
+  line fills are not made at all), IF/MA slot splits beyond the back-to-back rule, load-use
+  stalls, the multiplier's `mm` states, the slot-level placement of every cycle.
+- **What agrees, what does not** (tests/test_instruction.py, rung 3i): on one-state memory
+  with code in the cache every one of the 142 forms takes its table states, and the
+  conditional branches table A.50's 3/1 and 2/1; register-only code takes the same states at
+  both levels. PM figure 7.5 (PM 7.3's example) counts 7 states for its three instructions,
+  the pipeline level 6 (ruling C14), this level 8 (5 + 2 + 1: no slot to hide a fetch in).
+  32xspd's
+  cached-read loop runs at **9 states an iteration** here against the pipeline's 11 and the
+  real 32X's 11 (the photograph): the two MA/IF splits are gone, 18 % fast. That is the
+  level's character: it runs code faster than the chip wherever the pipeline would stall.
+- **`sdram_refresh=False`** (a second constructor option, same date): the BSC makes no
+  refresh request (RTCNT, CMF and CMI still count), so no refresh cycle holds the bus and
+  none closes the banks. A board's profile choice, not hardware.
+- A save state does not move between levels: `ChipState` does not record the level, and a
+  pipeline-level state's in-flight slots mean nothing to the instruction level.
+
 ## Exceptions (PM 7.7.7, HM 5.5)
 
 - Interrupt and address error: `IF ID EX EX MA MA EX MA EX EX`, received in
