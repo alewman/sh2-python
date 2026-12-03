@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Run rung-1 corpus cases on MAME 0.285's SH-2 interpreter (``-nodrc``), in parallel shards.
 
     python validation/rung1/run_mame.py cases.txt mame.txt [--shards 4] [--cart CART]

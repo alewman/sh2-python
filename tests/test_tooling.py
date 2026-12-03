@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The debugger, the trace format, the console and the command line."""
 
 import io

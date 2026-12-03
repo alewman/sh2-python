@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Extract what rung 4 needs from DP's companion data into validation/rung4/dn_p2.json.
 
 DP's companion (``reference/data/where_the_frame_goes_board_companion``, Zenodo record

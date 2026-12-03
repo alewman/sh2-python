@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """A tiny SH-2 assembler for the rung-4 loops: exactly the forms DN's bodies and 32xspd use.
 
 No SH toolchain is installed here (docs/validation.md "What could not be found"), so the

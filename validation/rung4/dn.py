@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Rung 4: DN/DP's CPS3 loops and purge-order values, rebuilt and run on this core.
 
     python validation/rung4/dn.py                 # every loop, cold and warm, and the values

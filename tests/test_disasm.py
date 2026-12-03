@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The disassembler and the decode table against two other decoders, word by word.
 
 Two machine-readable decoders, run on all 65,536 words (docs/start-here.md: "check it

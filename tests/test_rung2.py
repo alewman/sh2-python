@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 2: MAME traces of 32X cartridges replayed register-exact (validation/rung2).
 
 The traces are not in the repository (gigabytes, and made from Aubrey's romset:

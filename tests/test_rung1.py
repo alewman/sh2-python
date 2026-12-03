@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 1: the instruction corpus (validation/rung1), agreed by MAME and jgenesis or ruled.
 
 The gate itself is validation/rung1/gate.py; here it runs as a test: one case in 25

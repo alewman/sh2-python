@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 0: the readability contract, enforced like correctness.
 
 Every decode-table form names a handler; every handler must be findable by the name

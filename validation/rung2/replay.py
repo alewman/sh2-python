@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Rung 2: replay a MAME 0.285 trace of a 32X SH-2 on this core, register-exact.
 
     python validation/rung2/replay.py tests/mame_traces/bus-BCRacersUSA/master.log

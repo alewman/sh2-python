@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Shared helpers: a chip on the minimal harness, and programs written as opcode lists."""
 
 import struct

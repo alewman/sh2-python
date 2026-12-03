@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 0: the decode table against PM appendix A, and the pipeline classes against PM 7.
 
 The table is generated (scripts/gen_decode.py) from tests/pm_a50.py, which is PM table

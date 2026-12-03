@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 0: the CPU rules the manuals settle, one test each, with the page that settles it.
 
 U-numbers are docs/undocumented-behavior.md's items; the tests for U1, U3 and U7 are

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Check and build the referees that run SH-2 code: MAME 0.285 and Mednafen 1.32.1.
 
 Run scripts/fetch_references.py first. Nothing here needs sudo or downloads anything.

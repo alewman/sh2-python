@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The BSC's synchronous DRAM cycles and auto-refresh (HM 7.5), with the 32X's settings.
 
 The 32X's boot ROMs leave BCR1 = H'0001 (CS3 synchronous DRAM), BCR2 = H'00A8 (16-bit

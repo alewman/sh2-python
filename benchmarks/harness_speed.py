@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Instructions per second of the core on the minimal harness (docs/validation.md, "Speed").
 
     python benchmarks/harness_speed.py [--steps N] [--cache]

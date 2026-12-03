@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 1: generate the instruction corpus, run it on the referees and on this core, compare.
 
 docs/validation.md, rung 1. There is no SH-2 SingleStepTests, so the corpus is made

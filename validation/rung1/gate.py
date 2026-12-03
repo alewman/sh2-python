@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Rung 1's gate: the core against the referees' agreements and the manual's rulings.
 
     python validation/rung1/gate.py build cases.txt mame.txt jgenesis.txt  # writes expected.txt.gz

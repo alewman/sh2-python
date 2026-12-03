@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 4: hardware numbers (docs/validation.md "What ran, rung 4").
 
 Three sources, all hardware-captured (the only ones this core has):

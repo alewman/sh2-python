@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Rung 3: PM section 7's pipeline figures, reproduced state for state by the scheduler.
 
 Every SH-2 figure of PM 7.1-7.7 is a :class:`Figure` below: the instruction sequence it

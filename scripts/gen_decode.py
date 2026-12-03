@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Generate src/sh2_python/_decode.py, the decode table, from PM appendix A and section 7.
 
 Input: ``tests/pm_a50.py`` (PM table A.50, extracted by ``scripts/extract_pm_tables.py``),

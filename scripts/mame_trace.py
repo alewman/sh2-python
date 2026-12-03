@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Record MAME 0.285's per-instruction traces of a 32X's two SH-2s and their on-chip I/O.
 
 MAME is a detector here, never a judge (docs/mame-oracle.md): it has no SH-2 cache,
