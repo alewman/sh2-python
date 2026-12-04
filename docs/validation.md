@@ -813,3 +813,48 @@ methods are not edited: the constructor binds the instruction level's three meth
 `step`, `_ma_next` and `_exception` on the instance only when `timing="instruction"`.
 sega32x-python's gate on its cycle profile, which runs this core, is its byte-identical check
 (its docs/status.md).
+
+## What ran, FRT input capture (2026-12-04, request S1, branch `frt-input-capture`)
+
+The FTI pin and the FRT's input capture (frt.py; docs/requests.md, S1), built from the
+SH7604 Hardware Manual alone (HM 11.1.3, 11.2.3-11.2.6, 11.3, 11.4.4-11.4.5 with figures
+11.8-11.10, 11.5 table 11.3, 11.7 note 1 for the timer drive clock of φ/4). Nothing else
+was read. `tests/test_frt_capture.py`, 15 tests: the falling edge by default and the rising
+one with IEDG; `chip.fti` as an edge at `chip.clock`; ICR through TEMP (and TEMP shared with
+FRC/OCR); the one-drive-clock delay under an ICR upper-byte read, and no delay just before
+the window; ICF cleared only by read-1-then-write-0, never set by software; ICI at
+VCRC.FICV with TIER.ICIE; two captures in turn; a five-state pulse captured (HYPOTHESIS);
+a reset cancelling a capture in flight; the undriven pin leaving the FRT's internal state
+and next event as they were; a save state carrying the pin and a capture in flight into a
+fresh chip, and a layout-1 state still loading; and the S1 repro: two chips, the master's
+`MOV.W R0,@R1` to H'21000000 pulsing the slave's FTI from inside the master's write
+callback, the slave's ICF set, FICR holding FRC at the capture, and the slave in its ICI
+handler.
+
+What is DOC and what is HYPOTHESIS is in frt.py's docstring. The capture's place in the
+drive clock (`(t // 4 + 2) * 4`, 5 to 8 states after the edge), the delay's read window and
+the capture of narrower-than-six-φ pulses are HYPOTHESIS: the figures give no states and
+nobody in the family has an SH7604 board to probe. What would settle them: FTI on a signal of
+known phase, reading ICR against FRC at φ/8 over every phase of the edge.
+
+**Gates** (6f6edc7 before, 9d0629a after; load 13-40):
+
+| Gate | Before | After |
+| --- | --- | --- |
+| `pytest`, CPython 3.14.4 | 1,229 passed | 1,244 passed (the 15 new) |
+| `pytest`, PyPy 3.11.15 (7.3.23) | 1,229 passed | 1,244 passed |
+| `pytest -m slow`, PyPy (rung-1 corpus, the four MAME replays of rung 2, rung 4's loops) | 6 passed | 6 passed |
+| ruff check; ruff format --check on `src tests` | clean | clean |
+
+(`ruff format --check .` reports README.md and docs/handoff-brief.md, before and after: the
+Markdown code blocks' comment spacing, not touched here.)
+
+**The undriven pin changes nothing.** No capture is scheduled until a board drives FTI, so
+`next_event` and the counting are the same code path; the FRT's internal tuple gains one
+integer (the pin's level, 0) and is the only layout change. sega32x-python's fast gate, run
+against both trees in a scratch worktree of it (0a1dfe1, pins unchanged, its venv
+`.venv-md-2733d70-sh2-17e33cd` with this tree first on `PYTHONPATH`): `pytest` 119 passed
+both; `-m slow` 1 skipped both (testpico not built in that tree); testpico cold and warm
+(260 frames, save states at 110 and 260, reset at 115) byte-identical output files and the
+same log but for wall time; the passive gate's Castlevania MAME lockstep and VDPFIFOTesting
+with and without the 32X the same. Its mini sweeps, Mars Check and smoke runs were not run.

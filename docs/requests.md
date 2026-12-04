@@ -5,11 +5,21 @@ Behaviour is fixed here first and carried down by merges (charter, "How change f
 Downstream projects keep their own copies of what they sent (sh2-rust's docs/requests.md
 holds R1 and R2, fixed in 8824075: docs/validation.md, last sections). This file lists
 what is asked of the core and not yet built, with the evidence the builder will need.
+A request that is built keeps its text, marked with the commit that built it.
 
 ## S1. FRT input capture on FTI (saturn-python, Phase 0; recorded 2026-11-25)
 
-**Status: proposed, not built.** Recorded only; nothing in the core changes until a job
-takes it.
+**Status: built** in `9d0629a` (2026-12-04, era3-07). `chip.set_fti(level, clock)` (or
+assigning `chip.fti`) drives the pin; `frt.py`'s docstring has every rule with its tag;
+`tests/test_frt_capture.py` (15 tests) has the repro below as
+`test_s1_repro_a_sinit_write_takes_the_slaves_ici`; the gates are in docs/validation.md,
+"What ran, FRT input capture". DOC: the edge select, FRC to ICR with ICF on the same clock,
+ICR through TEMP, the read-1-then-write-0 clear, ICI at VCRC.FICV, the one-drive-clock delay
+under an ICR upper-byte read, the six-φ minimum width. HYPOTHESIS: where the capture falls
+inside the drive clock (`(t // 4 + 2) * 4` for an edge at state `t`), the read window of the
+delay, and that a narrower pulse is captured all the same. Awaiting transcription in
+sh2-rust (its docs/requests.md, S1) and the -fast and -turbo tiers. The text below is the
+request as recorded.
 
 **Why.** On the Saturn the two SH-2s signal each other through the FRT's input capture:
 a 16-bit write to the SINIT area (H'01000000-H'017FFFFF) raises the slave's FTI
