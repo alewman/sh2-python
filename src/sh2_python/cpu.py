@@ -9,7 +9,8 @@ own clock, ``chip.clock``, in states of φ since construction.
 
 Pins in are plain attributes the board sets, also from inside a callback: ``irl``
 (0-15, the inverted IRL3-IRL0 level), ``nmi`` (the pin's level; the edge is detected),
-``dreq0``/``dreq1``, ``ftci``/``fti``. Pins out are optional callables: ``on_ftoa(level,
+``dreq0``/``dreq1``, ``ftci``, ``fti`` (a property: :meth:`SH7604.set_fti` drives it
+with an edge time; frt.py). Pins out are optional callables: ``on_ftoa(level,
 clock)``, ``on_ftob``, ``on_dack(channel, clock)``, ``on_txd(byte, clock)``,
 ``on_wdtovf(clock)``. ``observe(address, width, kind)``, when given, sees every CPU
 access, cache hits included (``kind`` has ``HIT``); default ``None``, no cost.
@@ -245,7 +246,7 @@ class SH7604(
         self.irl = 0
         self.nmi = 1  # the NMI pin idles high; NMIE = 0 takes the falling edge
         self.dreq0 = self.dreq1 = 0
-        self.ftci = self.fti = 0
+        self.ftci = 0  # ``fti`` is a property: the FRT keeps the level (set_fti)
         #: Inside a bus callback: the board adds WAIT-pin states here (0 on entry).
         self.wait = 0
         self.clock = 0
@@ -389,6 +390,27 @@ class SH7604(
         self.R[15] = self._read32(base + 4)
         self._pipeline_restart()
         self._reschedule()
+
+    # -- pins in with a time ---------------------------------------------------------
+
+    def set_fti(self, level: int, clock: int | None = None) -> None:
+        """Drive the FTI pin (the FRT's input capture input) to ``level`` at ``clock``.
+
+        ``clock`` is in this chip's φ states (``chip.clock``'s scale); default the chip's
+        own ``clock``. A board whose other master makes the edge from inside its own bus
+        callback (the Saturn's MINIT/SINIT) passes that writer's clock. The FRT captures
+        FRC on the edge TCR.IEDG selects (frt.py says when; request S1).
+        """
+        self.frt.drive_fti(level, self.clock if clock is None else clock)
+
+    @property
+    def fti(self) -> int:
+        """The FTI pin's level. Assigning it is ``set_fti(level)`` at ``chip.clock``."""
+        return self.frt.fti
+
+    @fti.setter
+    def fti(self, level: int) -> None:
+        self.frt.drive_fti(level, self.clock)
 
     # -- state -------------------------------------------------------------------------
 
