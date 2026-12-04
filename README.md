@@ -10,7 +10,11 @@ the CPU (the same call that put the 2A03's sound and DMA into 6502-python).
 The boards, [sega32x-python](../sega32x-python) first and Saturn/ST-V later,
 own everything outside the package.
 
-**Status (2026-10-23): rungs 0-4 pass; stopped for review before rung 5.**
+**Status (2026-12-04): rungs 0-4 pass (2026-10-23), with rung 3i for the instruction level
+(2026-11-30) and the FRT's input capture (2026-12-04) since; the dated paragraphs below and
+docs/validation.md ("What ran") hold each count. Rung 5 (the modules against HM and closed-box
+detectors) has not been run as a rung of its own; rung 6, through the board, is
+sega32x-python's gate, which runs this core (its docs/status.md, pin `17e33cd`).**
 **Provenance rewrite (2026-11-19):** the divider's edge cases, the purge-space read
 and one WDT value, which had been taken from Mednafen's GPL source, were removed
 unread and rewritten from the Hitachi manuals; the early state the divider leaves
