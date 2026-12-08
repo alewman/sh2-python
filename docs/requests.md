@@ -67,3 +67,31 @@ vector at the next boundary.
 synchronised on the timer drive clock or on φ, and so how many states the capture
 lags the edge, is only drawn in figures 11.8-11.10, not given in states. It will be
 HYPOTHESIS until a Saturn test (or Dunkley-style measurements) decides it.
+
+## S2. A fetch filter for decrypting cartridge CPUs (cps3-python; recorded 2026-11-12, built 2026-12-07)
+
+**Status: built** on branch `fetch-filter` (2026-12-07, w5-arcade-m1), approved by Aubrey as
+cps3-python's open decision 3 (2026-11-12). `chip.fetch_filter(address, longword) ->
+longword`, default `None`, a constructor option and a plain attribute like `observe`;
+`tests/test_fetch_filter.py` (15 tests); the gates are in docs/validation.md, "What ran, the
+fetch filter". Awaiting transcription in sh2-rust and its -fast and -turbo tiers.
+
+**Why.** CPS-3's CPU sits in the security cartridge and XORs every instruction longword
+with a mask of its address (cps3-python docs/encryption.md, docs/sh2-core.md). With a dead
+cartridge (2nd Impact) only fetches from the program SIMMs are decrypted while data reads
+of the same bytes are plain, and code copied into the cache data array (`C0000000`) is
+decrypted with its data-array address. A line filled by a data read can later be executed,
+and data-array fetches and cache hits make no bus cycle, so the board's `read` callback
+cannot do it alone: the transform sits between the cache (or bus, or data array) and the
+decoder.
+
+**What was built.** In `_read_fetch`, after the value comes from the cache, the
+cache-through bus cycle or the data array, `value = fetch_filter(address, value) & M32`
+when a filter is set. `address` is the full 32-bit longword address, partition bits kept
+(`06xxxxxx`, `26xxxxxx` and `C0000xxx` are told apart). Instruction fetches only: vector
+reads (`_read32`), data reads, DMAC cycles and `observe` never see it. It is a value
+transform with no time of its own (whether Capcom's part adds fetch latency is
+unmeasured, cps3-python U2), and it is the board's, so save states do not carry it. A
+disassembler gets the decrypted view from the host's own `peek16` (debug.py), so the core's
+`disasm` needed no option. With no filter set the only cost is one attribute test per
+fetched longword.

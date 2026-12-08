@@ -97,6 +97,10 @@ states to `chip.wait` and change the pins.
 - **Pins out**, optional callables: `on_ftoa(level, clock)`, `on_ftob`, `on_dack(channel,
   clock)`, `on_txd(byte, clock)`, `on_wdtovf(clock)`; `observe(address, width, kind)` sees
   every CPU access.
+- **Fetch filter** (request S2, for CPS-3's decrypting cartridge CPU): `fetch_filter(address,
+  longword) -> longword`, optional, transforms each fetched instruction longword between the
+  cache, bus or data array and the decoder; full fetch address, fetches only, no time, not
+  in save states.
 - **State**: `chip.capture_state()` and `restore_state()` (a `ChipState`); the FRT's part of
   `ChipState.internal` holds the FTI level and the captures in flight (a state saved before
   S1 still loads, with the pin at 0 and nothing due).

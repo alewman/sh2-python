@@ -306,20 +306,28 @@ class CoreMixin:
             if self._ccr_at and self.clock >= self._ccr_at:
                 self._settle_ccr()
             if self.cache.enabled:
-                return self._cache_read(address, 32, FETCH)
+                value = self._cache_read(address, 32, FETCH)
+            else:
+                if self.observe is not None:
+                    self.observe(address, 32, FETCH | THROUGH)
+                value = self._bus_read(address, 32, FETCH | THROUGH)
+        elif space == 1:
             if self.observe is not None:
                 self.observe(address, 32, FETCH | THROUGH)
-            return self._bus_read(address, 32, FETCH | THROUGH)
-        if space == 1:
-            if self.observe is not None:
-                self.observe(address, 32, FETCH | THROUGH)
-            return self._bus_read(address, 32, FETCH | THROUGH)
-        if space == 6:
-            return self.cache.get(address & 0xFFC, 32)
-        # The purge, address-array, reserved and on-chip spaces hold no code: a fetch
-        # there (an overrun past the end of code, or a jump into them, which faults
-        # when it executes, HM table 4.6) reads nothing and touches no module.
-        return 0
+            value = self._bus_read(address, 32, FETCH | THROUGH)
+        elif space == 6:
+            value = self.cache.get(address & 0xFFC, 32)
+        else:
+            # The purge, address-array, reserved and on-chip spaces hold no code: a fetch
+            # there (an overrun past the end of code, or a jump into them, which faults
+            # when it executes, HM table 4.6) reads nothing and touches no module.
+            return 0
+        # The board's fetch filter (request S2, CPS-3's cartridge CPU): a value transform
+        # between the cache, bus or data array and the decoder, on instruction fetches
+        # only, with the full fetch address (partition bits kept). It costs no time.
+        if self.fetch_filter is not None:
+            value = self.fetch_filter(address, value) & M32
+        return value
 
     # -- CPU data accesses ------------------------------------------------------------
 

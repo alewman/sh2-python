@@ -14,6 +14,11 @@ with an edge time; frt.py). Pins out are optional callables: ``on_ftoa(level,
 clock)``, ``on_ftob``, ``on_dack(channel, clock)``, ``on_txd(byte, clock)``,
 ``on_wdtovf(clock)``. ``observe(address, width, kind)``, when given, sees every CPU
 access, cache hits included (``kind`` has ``HIT``); default ``None``, no cost.
+``fetch_filter(address, longword) -> longword``, when given, transforms every fetched
+instruction longword between the cache, bus or data array and the decoder (request S2:
+CPS-3's decrypting cartridge CPU); ``address`` is the full 32-bit fetch address, partition
+bits included; data reads, vector reads and DMAC cycles never see it; it costs no time and
+is not part of a save state. Default ``None``, one attribute test per fetched longword.
 
 Hosts never subclass the chip. Every callable is a plain attribute that may be
 replaced at any time; so are ``read_onchip(module, address, width)`` and
@@ -187,8 +192,8 @@ class SH7604(
     * ``sdram_refresh``: whether the BSC makes its auto-refresh cycles (HM 7.5.7). Default
       True. False is a board's coarser profile: RTCNT and CMI still count, no refresh cycle
       is made and no bank is closed by one (bsc.py).
-    * ``observe``, ``on_ftoa``, ``on_ftob``, ``on_dack``, ``on_txd``, ``on_wdtovf``: the
-      optional callables of the module docstring.
+    * ``observe``, ``fetch_filter``, ``on_ftoa``, ``on_ftob``, ``on_dack``, ``on_txd``,
+      ``on_wdtovf``: the optional callables of the module docstring.
 
     The constructor does not reset the chip: call :meth:`reset`, which reads PC and
     R15 through ``read``, when the board is ready to answer.
@@ -212,6 +217,7 @@ class SH7604(
         timing: str = "pipeline",
         sdram_refresh: bool = True,
         observe: Callable[[int, int, int], None] | None = None,
+        fetch_filter: Callable[[int, int], int] | None = None,
         on_ftoa: Callable[[int, int], None] | None = None,
         on_ftob: Callable[[int, int], None] | None = None,
         on_dack: Callable[[int, int], None] | None = None,
@@ -226,7 +232,8 @@ class SH7604(
             raise ValueError("area0_width must be 8, 16 or 32")
         if timing not in TIMING_LEVELS:
             raise ValueError('timing must be "pipeline" or "instruction"')
-        for name, value in (("observe", observe), ("on_ftoa", on_ftoa), ("on_ftob", on_ftob),
+        for name, value in (("observe", observe), ("fetch_filter", fetch_filter),
+                            ("on_ftoa", on_ftoa), ("on_ftob", on_ftob),
                             ("on_dack", on_dack), ("on_txd", on_txd),
                             ("on_wdtovf", on_wdtovf)):  # fmt: skip
             if value is not None and not callable(value):
@@ -234,6 +241,7 @@ class SH7604(
         self.read = read
         self.write = write
         self.observe = observe
+        self.fetch_filter = fetch_filter
         self.on_ftoa = on_ftoa
         self.on_ftob = on_ftob
         self.on_dack = on_dack
