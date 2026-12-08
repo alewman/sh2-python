@@ -858,3 +858,31 @@ both; `-m slow` 1 skipped both (testpico not built in that tree); testpico cold 
 (260 frames, save states at 110 and 260, reset at 115) byte-identical output files and the
 same log but for wall time; the passive gate's Castlevania MAME lockstep and VDPFIFOTesting
 with and without the 32X the same. Its mini sweeps, Mars Check and smoke runs were not run.
+
+## What ran, the fetch filter (2026-12-07, request S2, branch `fetch-filter`)
+
+`chip.fetch_filter(address, longword) -> longword` (docs/requests.md, S2), for cps3-python's
+decrypting cartridge CPU. A value transform between the cache, the cache-through bus cycle or
+the data array and the decoder; nothing else in the core changed (`_read_fetch` now ends in one
+place, where the filter is applied when set). Its rules are plumbing, not hardware behaviour:
+what the CPS-3 part decrypts, and where relative to its cache, is the board's model and its
+evidence (cps3-python docs/sh2-core.md, U2).
+
+`tests/test_fetch_filter.py`, 15 tests (see the commit `d4afab5`). Two seeded faults on the new
+line, each run through the file: the filter dropped (8 of 15 fail), the partition bits stripped
+from its address (3 fail).
+
+**Gates** (1e10645 before, d4afab5 after; load 45-60):
+
+| Gate | Before | After |
+| --- | --- | --- |
+| `pytest`, CPython 3.14.4 | 1,244 passed (recorded at 9d0629a) | 1,259 passed (the 15 new) |
+| `pytest`, PyPy 3.11.15 | 1,244 passed (recorded) | 1,259 passed |
+| `pytest -m slow`, PyPy | 6 passed (recorded) | 6 passed (26 min at load ~60) |
+| ruff check; ruff format --check on `src tests` | clean | clean |
+
+**With no filter set nothing changes**: the identity-filter test shows the same bus cycles at the
+same clocks either way; the undriven path is one attribute test per fetched longword. Its speed
+was not measured (the machine was at load 45-60); sega32x-python's and saturn-python's gates
+were not run against it. Downstream: cps3-python pins `d4afab5` (its M0/M1 gate); sh2-rust and
+its -fast and -turbo tiers owe the transcription.
