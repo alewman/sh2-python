@@ -100,17 +100,41 @@ Allowed, and all the handlers use:
   `_pop` (STC.L/STS.L and LDS.L's stack forms), which are linted as handlers are; and
   the pure module-level helpers `_s32`, `_s16`, `_sext8`, `_sext16`, `_disp8`,
   `_disp12` and `div1_step` (shared with the DIVU's model, `divu.py`), which see no
-  `self` and call nothing but each other, `int` and `bool`.
+  `self` and call nothing but each other and the listed builtins (below).
 
 Not allowed (none is used): loops, comprehensions, lambdas, nested functions, `try`,
 `with`, `raise`, `global`, `nonlocal`, imports, `/`, `//`, `%`, `**`, floats, strings
 other than the docstring, lists, dicts, sets, `None`, `is`, attribute chains
-(`self.cache.enabled`), `getattr` and any other builtin, any call of a host hook.
+(`self.cache.enabled`; the one listed integer method aside), `getattr` and any builtin
+not listed below, any call of a host hook.
 So there is **no dynamic dispatch** (no handler picks another handler or method by
 value), **no I/O** (no printing, logging or files; the bus methods' callbacks are the
 only way out, and only through those methods), and **no hidden state** (no globals
 written, no class or closure state, no default-argument state, nothing kept between
 calls but the named state above).
+
+### Builtins
+
+Aubrey's rule (2026-12-10; emulator-lineage docs/proposals/2026-11-decisions.md, J2): a
+builtin is allowed in handlers and pure helpers only if it is **pure and deterministic,
+with no hidden state; integer-only; and given an exact Rust equivalent here**. The first
+list, `int` and `bool` only, worked against the subset's own intent: sh4-python's
+soft-float had to count bits with a `while` loop, which a generator reads less easily
+than a named primitive with a one-instruction Rust form (and which ran 28x slower on
+PyPy). The lint (`BUILTINS`, `BUILTIN_ARITY`, `INT_METHODS`) and this table change
+together.
+
+| Python | Rust equivalent | Notes |
+| --- | --- | --- |
+| `int(c)` | `c as u32` / `u32::from(c)` (`c` a bool) | one argument: a condition as 0 or 1 |
+| `bool(x)` | `x != 0` | one argument |
+| `x.bit_length()` | `64 - x.leading_zeros()` on a u64 (`u64::BITS - x.leading_zeros()`); `128 - x.leading_zeros()` on a u128; on a signed value `BITS - x.unsigned_abs().leading_zeros()` | called on an integer, no arguments; no SH-2 handler needs it yet (the core has no hand bit count) |
+
+Candidates, **not allowed** until a handler or helper here would use one: `abs(x)`
+(`x.abs()` / `unsigned_abs()`), `min(a, b)` (`a.min(b)`; sh4-python allows it, for its
+soft-float), `max(a, b)` (`a.max(b)`). The lint takes `x.bit_length()`'s receiver as an
+integer unless it can see otherwise: a comparison, `not`, a boolean operation, `bool(...)`,
+a tuple, a non-integer constant (`True` included), `self` or a function's name is rejected.
 
 ## Timing
 
@@ -194,6 +218,11 @@ against `main` (8824075), reports that handler's 23 violations and nothing else.
   reach into a module, a host hook, a call below the bus methods, a call into the
   scheduler, a rebinding of `R`, a read of write-only state, an unknown name, a builtin
   off the list, a float, a list, a lambda, a handler's return value, a `global` (20).
+  **Since 2026-12-10, 27 seeded faults** (458 tests): the builtin rule added a candidate
+  builtin (`max`), a listed builtin with the wrong arity (`int(op, 2)`), an integer
+  method off the list (`to_bytes`), and `bit_length` with an argument, on a comparison,
+  on `True`, on a helper's name, and not called. The clean handler calls `int` and
+  `bit_length`.
 
 `python tests/test_handler_subset.py` prints each handler's footprint (state read,
 state written, bus methods, MAs), one line each, for a generator or a reader.

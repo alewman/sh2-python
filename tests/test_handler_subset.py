@@ -44,7 +44,31 @@ BUS = {"_read8": 1, "_read16": 1, "_read32": 1, "_write8": 1, "_write16": 1, "_w
 CONTROL = {"_enter": 3}
 #: Methods the handlers share, linted with the same rules as the handlers.
 HELPERS = frozenset({"_set_t", "_set_mac", "_push", "_pop"})
+#: Builtins a handler or helper may name: each pure and deterministic, with no hidden
+#: state, integer-only, and given an exact Rust equivalent in docs/handler-subset.md
+#: ("Builtins"; Aubrey 2026-12-10), each with its argument count.
 BUILTINS = frozenset({"int", "bool"})
+BUILTIN_ARITY = {"int": 1, "bool": 1}
+#: Integer methods, called on an integer with no arguments: ``x.bit_length()`` is Rust's
+#: ``64 - x.leading_zeros()`` (``128 -`` on a u128). Same rule as BUILTINS.
+INT_METHODS = frozenset({"bit_length"})
+
+
+def _not_an_integer(node: ast.expr, module: "Module") -> bool:
+    """Whether the lint can see that ``node`` is not an integer (a bool, a tuple, a string,
+    a function); a name or an arithmetic expression it takes as one."""
+    if isinstance(node, ast.Constant):
+        return type(node.value) is not int
+    if isinstance(node, ast.Tuple | ast.Compare | ast.BoolOp):
+        return True
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return True
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id == "bool"
+    if isinstance(node, ast.Name):
+        return node.id in module.functions or node.id in BUILTINS or node.id == "self"
+    return False
+
 
 #: Who may write the control-flow state (the rest of the subset may not).
 EFFECT_OWNERS = {
@@ -223,11 +247,19 @@ def check_function(
                 bad(node, f"name {name!r} is not a parameter, local, constant or helper")
         elif isinstance(node, ast.Attribute):
             base = node.value
+            attr = node.attr
+            parent = parents.get(node)
+            if attr in INT_METHODS and not (isinstance(base, ast.Name) and base.id == "self"):
+                if not (isinstance(parent, ast.Call) and parent.func is node):
+                    bad(node, f"{attr} only called")
+                elif parent.args or parent.keywords:
+                    bad(node, f".{attr}() takes no arguments")
+                if _not_an_integer(base, module):
+                    bad(node, f".{attr}() on a value that is not an integer")
+                continue
             if not (isinstance(base, ast.Name) and base.id == "self"):
                 bad(node, f"attribute .{node.attr} of something other than self")
                 continue
-            attr = node.attr
-            parent = parents.get(node)
             called = isinstance(parent, ast.Call) and parent.func is node
             if called:
                 if attr in BUS or attr in CONTROL or attr in HELPERS:
@@ -276,6 +308,8 @@ def check_function(
                     bad(node, f"call of {func.id!r}: not a pure helper of this module")
                 elif func.id in module.functions:
                     fp.calls.add(func.id)
+                elif len(node.args) != BUILTIN_ARITY[func.id] or node.keywords:
+                    bad(node, f"{func.id} takes exactly {BUILTIN_ARITY[func.id]} argument(s)")
             elif not isinstance(func, ast.Attribute):
                 bad(node, "calls only by name")
         elif isinstance(node, ast.Assign | ast.AugAssign):
@@ -392,6 +426,7 @@ def test_the_lint_passes_a_clean_handler():
         "        n = (op >> 8) & 15\n"
         "        R[n] = (R[n] + _s32(self._read32(R[0]))) & M32\n"
         "        self.sr = (self.sr | T) if R[n] == 0 else (self.sr & ~T)\n"
+        "        self.macl = int(R[n].bit_length() > 16)\n"
     )
 
 
@@ -417,6 +452,15 @@ def test_the_lint_passes_a_clean_handler():
         "        self.R[0] = (lambda: op)()\n",  # a lambda
         "        return 1\n",  # a handler's return value
         "        global T\n        T = 2\n",  # hidden state
+        # The builtin rule (Aubrey 2026-12-10): pure integer builtins with a Rust equivalent.
+        "        self.R[0] = max(op, 1)\n",  # a candidate builtin, not yet allowed
+        "        self.R[0] = int(op, 2)\n",  # a listed builtin with the wrong arity
+        "        self.R[0] = op.to_bytes(2)\n",  # an integer method off the list
+        "        self.R[0] = op.bit_length(2)\n",  # bit_length with an argument
+        "        self.R[0] = (op > 1).bit_length()\n",  # bit_length on a comparison
+        "        self.R[0] = True.bit_length()\n",  # bit_length on a bool
+        "        self.R[0] = _s32.bit_length()\n",  # bit_length on a helper
+        "        self.R[0] = op.bit_length\n",  # bit_length not called
     ],
 )
 def test_the_lint_catches_a_seeded_fault(fault):
