@@ -1,5 +1,9 @@
 # sh2-python
 
+> **Lineage:** **sh2-python** → sh2-rust → sh2-rust-fast → sh2-rust-turbo · boards:
+> sega32x-python, saturn-python · fixes start here and flow down by merges ·
+> [family charter](https://github.com/alewman/emulator-lineage/blob/main/docs/charter.md)
+
 A readable, pure-Python **Hitachi SH-2** core, as the **SH7604** chip: the CPU
 of the Sega 32X (two of them) and the Sega Saturn (two more), and of the ST-V
 arcade board. The SH7604 is a whole microcontroller: the SH-2 CPU core plus a
