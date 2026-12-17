@@ -152,6 +152,31 @@ def test_a_state_loaded_into_a_fresh_chip_continues_identically(cache, bus, modu
     assert fresh.high == original.high
 
 
+@pytest.mark.parametrize("cache", [False, True], ids=["cache-off", "cache-on"])
+def test_a_refresh_request_due_at_the_step_boundary_is_in_the_state(cache):
+    # A refresh request that fell due by the end of a step (``refresh_at <= clock``) is
+    # made at the next step's start (``_service_events``). The registers alone give the
+    # next match after it (``_schedule_refresh``), so the state must carry ``refresh_at``
+    # (OBSERVED: saturn-rust's Virtua Fighter 2 round trip at frame 3,900, the master's
+    # request falling at the frame's last step end, 2026-12-17).
+    original = _new(cache, "32x", False)
+    for _ in range(20000):
+        _run(original.chip, 1)
+        if original.chip.bsc.refresh_at <= original.chip.clock:
+            break
+    assert original.chip.bsc.refresh_at <= original.chip.clock
+    saved = original.chip.capture_state()
+    fresh = Harness(harness_speed.program(), area0_width=16)
+    fresh.low[:], fresh.high[:] = original.low, original.high
+    fresh.chip.restore_state(saved)
+    assert fresh.chip.bsc.refresh_at == original.chip.bsc.refresh_at
+    assert _everything(fresh.chip) == _everything(original.chip)
+    log_a, log_b = _traced(original), _traced(fresh)
+    assert _run(fresh.chip, 400) == _run(original.chip, 400)
+    assert log_b == log_a
+    assert fresh.chip.capture_state() == original.chip.capture_state()
+
+
 def test_the_cache_contents_are_in_the_state():
     # sh2-rust R1's repro: with the cache on, 200 steps took 267 states continuously and
     # 295 after a fresh-chip restore (every hit missed).

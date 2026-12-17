@@ -468,12 +468,14 @@ class BSC(LongwordModule):
 
     def internal(self) -> tuple[int, ...]:
         """Each area's two banks (open row, ready, precharge allowed), CMF as last read,
-        then the chip's refresh fields (``_refresh_end``, ``_bsc_due``, _core.py)."""
+        then the chip's refresh fields (``_refresh_end``, ``_bsc_due``, _core.py) and the
+        next request not yet made (``refresh_at``: one already due at a step boundary is
+        made at the next step's start, and the registers alone give the match after it)."""
         out: list[int] = []
         for area in range(4):
             out += self._rows[area] + self._ready[area] + self._pre_ok[area]
         chip = self.chip
-        return (*out, int(self._cmf_read), chip._refresh_end, chip._bsc_due)
+        return (*out, int(self._cmf_read), chip._refresh_end, chip._bsc_due, self.refresh_at)
 
     def load_internal(self, values: tuple[int, ...]) -> None:
         for area in range(4):
@@ -483,6 +485,7 @@ class BSC(LongwordModule):
             self._pre_ok[area] = list(row[4:6])
         self._cmf_read = bool(values[24])
         self.chip._refresh_end, self.chip._bsc_due = values[25], values[26]
+        self.refresh_at = values[27]
 
 
 __all__ = ["BSC"]
