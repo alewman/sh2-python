@@ -377,6 +377,24 @@ def test_wdt_interval_overflow_requests_iti():
     assert (chip._onchip_level, chip._onchip_vector) == (3, 0x44)
 
 
+@pytest.mark.parametrize(("stop", "ovf"), [(0xA582, 0), (0xA5A2, 0x80), (0xA502, 0)])
+def test_wdt_write_with_tme_off_clears_ovf(stop, ovf):
+    """U16: A582h (TME off, OVF written as 1, WTCSR not read) clears OVF and ITI; A5A2h
+    keeps them (OBSERVED on Ymir and Mednafen, saturn-python's wdt_iti page)."""
+    chip, _ = bare()
+    chip._write(0xFFFFFEE3, 8, 0x30)  # IPRA.WDTIP = 3
+    chip._write(0xFFFFFEE4, 8, 0x44)  # VCRWDT.WITV
+    chip._write(0xFFFFFE80, 16, 0x5AFF)
+    chip._write(0xFFFFFE80, 16, 0xA522)  # interval mode, TME, φ/128
+    chip.clock += 128
+    chip._service_events()
+    assert chip._read(0xFFFFFE80, 8) & 0x80
+    chip._write(0xFFFFFE80, 16, stop)
+    chip._service_events()
+    assert chip._read(0xFFFFFE80, 8) & 0x80 == ovf
+    assert (chip._onchip_level != 0) == bool(ovf)
+
+
 # -- address errors on on-chip sizes (HM table 4.6) ---------------------------------------
 
 

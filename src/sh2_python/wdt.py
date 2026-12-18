@@ -97,6 +97,14 @@ class WDT(Module):
             if key == 0xA5:
                 # OVF can only be cleared (read 1 then write 0); bits 4-3 read 1.
                 self.wtcsr = (data & 0x67) | 0x18 | (self.wtcsr & data & 0x80)
+                if not data & 0x20:
+                    # A write with TME = 0 clears OVF too, whatever bit 7 says (U16):
+                    # OBSERVED on Ymir 0.4.1 and Mednafen 1.32.1 (saturn-python's
+                    # validation/wdt_iti.py: A582h leaves WTCSR 1Ah and ITI requested
+                    # once; A5A2h keeps OVF and ITI); VR Golf '97's ITI handler writes
+                    # A582h without reading WTCSR and storms without it. HM 12.2.2
+                    # names only the read-1-write-0 clear: HYPOTHESIS for the chip.
+                    self.wtcsr &= 0x7F
                 self.chip.intc.update()
             elif key == 0x5A:
                 self.wtcnt = data

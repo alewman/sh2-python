@@ -267,6 +267,12 @@ tests/test_state.py).
   note).
 - Byte-only modules at $FFFFFE00–$FFFFFEFF, 16/32-bit at $FFFFFF00–
   (HM appendix B).
+- WDT: a WTCSR write with TME = 0 clears OVF whatever bit 7 is written as, so an
+  ITI handler that stops the timer with A582h (VR Golf '97's) is not entered again.
+  HM 12.2.2 gives only "read 1, then write 0". **Build** (2026-12-18): OBSERVED on
+  Ymir 0.4.1 and Mednafen 1.32.1 with saturn-python's `validation/wdt_iti.py`
+  (A582h: one entry, WTCSR 1Ah after; A5A2h or no write: ITI again at each RTE);
+  HYPOTHESIS for the chip.
 - H'FFFFFE82 has no register to read (RSTCSR reads at FE83). **Build**
   (HYPOTHESIS, own choice since the 2026-11-19 rewrite): reads 0.
 - FRT's 16-bit registers are read and written a byte at a time through an
