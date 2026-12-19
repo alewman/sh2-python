@@ -343,7 +343,7 @@ class SH7604(
         claim(0xFFFFFE71, 0xFFFFFE72, self.dmac)
         claim(0xFFFFFE80, 0xFFFFFE83, self.wdt)
         claim(0xFFFFFE91, 0xFFFFFE91, self.power)
-        claim(0xFFFFFE92, 0xFFFFFE92, self.cache)
+        claim(0xFFFFFE92, 0xFFFFFE93, self.cache)  # CCR answers a read at FE93 too (U16)
         claim(0xFFFFFEE0, 0xFFFFFEE5, self.intc)
         # H'FFFFFF20-3F repeat H'FFFFFF00-1F (U14, OBSERVED: Ymir 0.4.1 and Mednafen 1.32.1
         # read DVSR at H'FFFFFF20 and DVDNTL at H'FFFFFF34; HM marks H'FFFFFF18-3F "—").

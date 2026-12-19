@@ -250,6 +250,27 @@ def test_associative_purge_and_cp():
     assert chip._read(0xFFFFFE92, 8) == 0x01  # CP reads 0
 
 
+def test_a_word_at_ccr_reads_it_twice_and_writes_its_lower_byte():
+    # U16 (OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1, saturn-python validation/ccr_word.py).
+    chip, _ = bare()
+    chip._write(0xFFFFFE92, 8, 0x41)
+    assert chip._read(0xFFFFFE92, 16) == 0x4141
+    assert chip._read(0xFFFFFE93, 8) == 0x41
+    chip._write(0xFFFFFE93, 8, 0x00)  # a byte at FE93 writes nothing
+    assert chip._read(0xFFFFFE92, 8) == 0x41
+    chip._write(0xFFFFFE92, 16, 0x0100)
+    assert chip._read(0xFFFFFE92, 8) == 0x00
+    chip._write(0xFFFFFE92, 16, 0x0001)
+    assert chip._read(0xFFFFFE92, 8) == 0x01
+    # CP in the upper byte purges nothing; the game's MOV.W / OR #10h / MOV.W purges.
+    chip._read(0x00005000, 32)
+    chip._write(0xFFFFFE92, 16, 0x1001)
+    assert chip.cache.lookup(0x00005000) >= 0
+    chip._write(0xFFFFFE92, 16, chip._read(0xFFFFFE92, 16) | 0x10)
+    assert chip.cache.lookup(0x00005000) < 0
+    assert chip._read(0xFFFFFE92, 8) == 0x01
+
+
 def test_address_array_shows_tag_lru_and_valid():
     # HM 8.4.9, figure 8.11; CCR.W selects the way.
     chip, _ = bare()

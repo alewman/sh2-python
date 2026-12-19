@@ -87,11 +87,27 @@ class Cache(Module):
         self.ccr = value & ~(CCR_CP | 0x20) & 0xFF
         self.enabled = bool(self.ccr & CCR_CE)
 
+    def read(self, address: int, width: int) -> int:
+        """A word at H'FFFFFE92 reads CCR in both bytes (U16)."""
+        if width == 16:
+            value = self.read8(address)
+            return value << 8 | value
+        return self.read8(address)
+
+    def write(self, address: int, width: int, value: int) -> None:
+        """A word at H'FFFFFE92 writes its lower byte to CCR, the upper byte nowhere; a byte
+        at H'FFFFFE93 writes nothing (U16)."""
+        if width == 16:
+            self.write8(address, value & 0xFF)
+        else:
+            self.write8(address, value)
+
     def read8(self, address: int) -> int:
+        """CCR at H'FFFFFE92 and, for a read, H'FFFFFE93 (U16)."""
         chip = self.chip
         if chip._ccr_at and chip.clock >= chip._ccr_at:
             chip._settle_ccr()
-        return self.ccr if address == 0xFFFFFE92 else 0
+        return self.ccr
 
     def write8(self, address: int, value: int) -> None:
         """A CPU's CCR write: it waits behind a buffered external write (U9).

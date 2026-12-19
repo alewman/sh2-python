@@ -305,6 +305,21 @@ tests/test_state.py).
   HYPOTHESIS for the chip.
 - H'FFFFFE82 has no register to read (RSTCSR reads at FE83). **Build**
   (HYPOTHESIS, own choice since the 2026-11-19 rewrite): reads 0.
+- CCR (H'FFFFFE92) and a word access: HM table 4.6 allows word access to
+  H'FFFFFE00-H'FFFFFEFF and says nothing of what it does at a byte register.
+  **Build** (2026-12-19, provisional; Saturn decision 7-44): a word read at FE92
+  gives CCR in both bytes, a byte read at FE93 gives CCR, a word write at FE92
+  writes its lower byte to CCR (the upper byte nowhere: CP there purges nothing),
+  a byte write at FE93 writes nothing. OBSERVED (saturn-python
+  `validation/ccr_word.py`): Ymir 0.4.3 (with and without its cache emulation) and
+  Mednafen 1.32.1 agree on every word (4141h for CCR 41h; 1001h written leaves the
+  line and CCR 01h; 0100h gives 00h; the sequence below purges). Until 2026-12-19 a
+  word was two byte accesses, high byte first, so the Saturn games *Lunacy* and
+  *Torico* purged with `MOV.W @Rn,R0; OR #10h,R0; MOV.W R0,@Rn` to no effect and
+  their slave sorted from stale lines. HYPOTHESIS for the chip; the other byte
+  registers' word accesses are not on the page (they stay two byte accesses).
+  `tests/test_modules.py::test_a_word_at_ccr_reads_it_twice_and_writes_its_lower_byte`
+  fails on the rule before.
 - FRT's 16-bit registers are read and written a byte at a time through an
   8-bit TEMP register, upper byte first (HM 11.3).
 - **Build**: HM; unknowns recorded as choices.
