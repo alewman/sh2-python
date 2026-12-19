@@ -191,31 +191,51 @@ class DMAC(LongwordModule):
         width = 32 if unit == 16 else unit * 8
         read_fault = chip._dma_address_fault(src, width)
         write_fault = chip._dma_address_fault(dst, width)
-        if unit == 16:
-            words = [0, 0, 0, 0] if read_fault else chip._dma_read_unit(src, kind)
-            if not write_fault:
-                for i, word in enumerate(words):
-                    chip._dma_write(dst + 4 * i, 32, word, kind)
-        else:
-            value = 0 if read_fault else chip._dma_read(src, width, kind)
-            if not write_fault:
-                chip._dma_write(dst, width, value, kind)
         sm, dm = (chcr >> 12) & 3, (chcr >> 14) & 3
         # SM/DM: 00 fixed, 01 increment, 10 decrement (HM 9.2.4); "for a 16-byte
         # transfer, the [source] address is incremented by +16 regardless of the SM1
         # and SM0 values".
-        if unit == 16 or sm == 1:
-            channel.sar = (src + unit) & 0xFFFFFFFF
-        elif sm == 2:
-            channel.sar = (src - unit) & 0xFFFFFFFF
-        if dm == 1:
-            channel.dar = (dst + unit) & 0xFFFFFFFF
-        elif dm == 2:
-            channel.dar = (dst - unit) & 0xFFFFFFFF
-        # TCR counts transfers; "for 16-byte transfers, set the count to 4 times the
-        # number of transfers" (HM 9.2.3); 0 means 2^24.
-        step = 4 if unit == 16 else 1
-        channel.tcr = (channel.tcr - step) & 0xFFFFFF
+        if unit == 16:
+            # TCR counts long words; "for 16-byte transfers, set the count to 4 times the
+            # number of transfers" (HM 9.2.3). Each of the unit's four writes takes 1 off
+            # TCR and steps DAR by 4, and the transfer ends when TCR reaches 0, the rest
+            # of the unit unwritten (decision 7-42 below); 0 means 2^24.
+            words = [0, 0, 0, 0] if read_fault else chip._dma_read_unit(src, kind)
+            channel.sar = (src + 16) & 0xFFFFFFFF
+            for i, word in enumerate(words):
+                if not write_fault:
+                    chip._dma_write(dst + 4 * i, 32, word, kind)
+                if dm == 1:
+                    channel.dar = (channel.dar + 4) & 0xFFFFFFFF
+                elif dm == 2:
+                    channel.dar = (channel.dar - 4) & 0xFFFFFFFF
+                channel.tcr = (channel.tcr - 1) & 0xFFFFFF
+                # Saturn decision 7-42 (provisional; U25): a count that is not a multiple
+                # of 4 ends inside the unit. DOC: HM figure 9.2 takes "TCR - 1 -> TCR"
+                # and tests "TCR = 0?" after each transfer, a 16-byte transfer in
+                # progress running on only while TCR is not 0. OBSERVED: Ymir 0.4.3 and
+                # Mednafen 1.32.1 both end such a count with TCR 0, TE set and SAR past
+                # the last unit read (saturn-python validation/dmac_tcr16.py); Mednafen
+                # writes the count's long words only (DAR + 4 each), Ymir the whole last
+                # unit (a split; the figure and Mednafen taken). Until 2026-12-19 TCR
+                # took 4 a unit and was tested at its end, so such a count stepped over 0
+                # and ran on for 2^24 (Blazing Heroes cleared all of work RAM-H).
+                if channel.tcr == 0:
+                    break
+        else:
+            value = 0 if read_fault else chip._dma_read(src, width, kind)
+            if not write_fault:
+                chip._dma_write(dst, width, value, kind)
+            if sm == 1:
+                channel.sar = (src + unit) & 0xFFFFFFFF
+            elif sm == 2:
+                channel.sar = (src - unit) & 0xFFFFFFFF
+            if dm == 1:
+                channel.dar = (dst + unit) & 0xFFFFFFFF
+            elif dm == 2:
+                channel.dar = (dst - unit) & 0xFFFFFFFF
+            # TCR counts transfers (HM 9.2.3); 0 means 2^24.
+            channel.tcr = (channel.tcr - 1) & 0xFFFFFF
         if channel.tcr == 0:
             channel.chcr |= 2  # TE: also after a faulting final transfer (HM 9.3.8)
         if read_fault or write_fault:

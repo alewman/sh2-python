@@ -273,6 +273,26 @@ def test_a_word_at_3_mod_4_in_a_longword_module_and_a_misaligned_destination():
     assert chip.dmac.dmaor & 4 and all(entry[0] != 0x06001002 for entry in log)
 
 
+@pytest.mark.parametrize(
+    ("tcr", "units", "written"), [(4, 1, 4), (8, 2, 8), (1, 1, 1), (6, 2, 6), (0x49E, 296, 0x49E)]
+)
+def test_a_16_byte_count_not_a_multiple_of_4_ends_inside_the_unit(tcr, units, written):
+    """U25 (Saturn decision 7-42, provisional): each long word of a 16-byte unit takes 1
+    off TCR and the transfer ends at 0, the rest of the unit unwritten (HM figure 9.2;
+    Mednafen 1.32.1, with Ymir 0.4.3 writing the whole unit: a split). SAR steps 16 a unit
+    read, DAR 4 a long word written. Fails on the rule before (4 a unit, tested at the
+    unit's end: a count of 1, 6 or 49Eh steps over 0 and runs on)."""
+    chip, log = _dma_chip(0x06010000, 0x06020000, tcr, 0x5E11)  # burst, 16-byte, +/+
+    chip.step()
+    channel = chip.dmac.channels[0]
+    assert channel.tcr == 0 and channel.chcr & 2
+    assert channel.sar == 0x06010000 + 16 * units
+    assert channel.dar == 0x06020000 + 4 * written
+    assert [entry[0] for entry in log if entry[0] >= 0x06020000] == [
+        0x06020000 + 4 * i for i in range(written)
+    ]
+
+
 def test_ae_blocks_transfers_until_read_as_1_and_written_0():
     chip, _ = _dma_chip(0x06001002, 0x06001200, 4, 0x5A01)
     chip.step()

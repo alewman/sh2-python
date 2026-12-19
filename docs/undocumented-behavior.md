@@ -430,6 +430,26 @@ pages (research) and fall inside Sega's 32X Manual's (C21).
 - **Self-refresh** (RMD = 1) is not modelled: no refresh is made and the SDRAM stays
   accessible.
 
+## U25 — A 16-byte DMA count that is not a multiple of 4
+
+HM 9.2.3: "For 16-byte transfers, set the count to 4 times the number of transfers";
+what another count does is not said. HM figure 9.2 (the transfer flow) takes "TCR - 1 ->
+TCR" a transfer and tests "TCR = 0?" after each, a "16-byte transfer in progress" running
+on only while TCR is not 0. **Build** (2026-12-19, provisional; Saturn decision 7-42):
+each long word written of a unit takes 1 off TCR and steps DAR by 4 (DM), SAR steps 16
+when the unit is read, and the transfer ends when TCR reaches 0, the rest of the unit
+unwritten; TE as before. OBSERVED (saturn-python `validation/dmac_tcr16.py`, cycle-steal
+with counts 1-3, 5-7, 9, 10 and burst with 3 and 6): Ymir 0.4.3 and Mednafen 1.32.1 both
+end with TCR 0, TE set and SAR past the last unit read; Mednafen writes the count's long
+words (DAR + 4 each), Ymir writes the whole last unit (DAR + 16): a split, the figure and
+Mednafen taken. Until 2026-12-19 TCR took 4 a unit and was tested at the unit's end, so
+such a count stepped over 0 and ran on for 2^24 units (*Blazing Heroes* clears a table
+with TCR 49Eh and wiped all of the Saturn's work RAM-H). DM = 10 (decrement) with a
+16-byte unit steps DAR by -4 a long word: HYPOTHESIS, not on the page. A hardware
+program that runs such a count and reads DAR and the destination would settle the split.
+`tests/test_state.py::test_a_16_byte_count_not_a_multiple_of_4_ends_inside_the_unit`
+hangs on the rule before (a count of 1, 6 or 49Eh runs on).
+
 ## Contradictions
 
 ### C1 — `TRAPA` takes 8 or 6 states
