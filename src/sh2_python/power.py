@@ -7,8 +7,9 @@ NMI or a reset. SBYCR.HIZ keeps pins high-impedance in standby; MSTP4-MSTP0 halt
 clock of the DMAC, the multiplier, the DIVU, the FRT and the SCI (HM 14.2.1).
 
 Rungs 0-2 implement sleep (the chip's ``sleeping`` state, left by an accepted
-interrupt) and hold SBYCR; standby and module stop are a later rung's work and are
-treated as sleep / ignored for now.
+interrupt) and hold SBYCR. Standby (2026-12-19, U18) initializes the modules HM table
+14.3 lists when SLEEP runs with SBY = 1 (``SystemMixin._op_sleep``), and is otherwise
+treated as sleep; module stop is ignored for now.
 """
 
 from sh2_python._module import Module, Register

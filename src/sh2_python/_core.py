@@ -148,6 +148,8 @@ class CoreMixin:
             self._table[op](self, op)
             self._retire(plan, pc + 2)
             self._no_interrupt = self._blocks_interrupt[op]
+            if self.sleeping and self.power.sbycr & 0x80:
+                self._enter_standby()
         else:
             # The delay slot (HM 4.6.1: no interrupt or address error between it and
             # its branch).
@@ -168,6 +170,23 @@ class CoreMixin:
             self._no_interrupt = self._blocks_interrupt[op]
         self._p_pc = self.pc
         return self.clock - start
+
+    def _enter_standby(self) -> None:
+        """SLEEP with SBYCR.SBY = 1: standby, which initializes some on-chip modules (DOC:
+        HM 14.4.1, table 14.3): the FRT and the SCI whole, the DMAC's CHCR0, CHCR1 and
+        DMAOR, WTCSR bits 7-5 and RSTCSR (U18; Saturn decision 7-43, provisional). The
+        Saturn boot ROM's clock change routine enters standby and then enables the FRT's
+        input capture interrupt under its own vector table: an ICF set before (*Battle
+        Stations*: the slave's 01800000h writes) was taken for ever until the FRT was
+        initialized. Not modelled: that only an NMI or a reset ends standby (HM 14.4.2),
+        and the WDT's settling count before the NMI (HM 12.3.3)."""
+        self.frt.run_until(self.clock)
+        self.frt.standby()
+        self.sci.standby()
+        self.dmac.standby()
+        self.wdt.standby()
+        self.intc.update()
+        self._reschedule()
 
     def _service_events(self) -> None:
         clock = self.clock

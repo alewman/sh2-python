@@ -170,7 +170,8 @@ class SystemMixin:
     def _op_sleep(self, op: int) -> None:
         """SLEEP -- enter sleep (or standby) until an interrupt or reset (PM 6.59; HM 14.3).
 
-        The saved PC of the interrupt that ends it is the instruction after SLEEP.
+        The saved PC of the interrupt that ends it is the instruction after SLEEP. With
+        SBYCR.SBY = 1 the step that ran it enters standby (``_enter_standby``).
         """
         self.sleeping = True
 

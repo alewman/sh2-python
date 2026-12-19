@@ -136,6 +136,8 @@ class InstructionMixin:
                 states += 1  # BT/S, BF/S taken: 2 states (PM table A.50)
             self._retire_instruction(states, t0)
             self._no_interrupt = self._blocks_interrupt[op]
+            if self.sleeping and self.power.sbycr & 0x80:
+                self._enter_standby()  # as the pipeline level (_core.py)
         else:
             # The delay slot (HM 4.6.1: no interrupt or address error between it and its
             # branch).

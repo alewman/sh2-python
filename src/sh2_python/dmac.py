@@ -76,6 +76,17 @@ class DMAC(LongwordModule):
         self.dmaor = 0
         self.active = False
 
+    def standby(self) -> None:
+        """Standby mode: CHCR0, CHCR1 and DMAOR initialized, every other register kept
+        (DOC: HM table 14.3; DRCR is kept, HM 9.2.6; VCRDMA's vector bits are "undefined
+        upon reset and in standby mode", HM 9.2.5: kept here)."""
+        for channel in self.channels:
+            channel.chcr = 0
+        self.dmaor = 0
+        self._te_read = [0, 0]
+        self._ae_nmif_read = 0
+        self.active = False
+
     # -- registers -----------------------------------------------------------------
 
     def read(self, address: int, width: int) -> int:

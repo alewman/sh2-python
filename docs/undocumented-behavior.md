@@ -325,6 +325,20 @@ with FTOA low on /IRL0 (decision B6, 2026-11-25; validation.md, "The FTOA reset 
 = 1 before `SLEEP`), module stop bits MSTP0–4. The MiSTer Saturn core added
 standby in 2025 (segasaturnshiro.com report). **Build**: HM chapter 14.
 
+Standby's register states (HM table 14.3: the FRT and the SCI "all registers"
+initialized; the DMAC's CHCR0, CHCR1 and DMAOR; WTCSR bits 7-5 and RSTCSR; the rest
+kept) are built since 2026-12-19 (Saturn decision 7-43, provisional): before, standby
+was sleep and kept them. *Battle Stations* reaches the Saturn boot ROM's clock change
+routine with the master's FRT input capture flag set; the routine enters standby, leaves
+on the SMPC's NMI and then sets TIER.ICIE, so the kept flag was taken for ever.
+OBSERVED (saturn-python `validation/standby_frt.py`, a program calling the routine):
+Ymir 0.4.3 and Mednafen 1.32.1 both read TCR, TOCR, CHCR0 and DMAOR at their initial
+values after it, DRCR0 and SAR0 kept, and ICF clear (Ymir reads FTCSR 0Eh, the compare
+and overflow flags set again by the counter after the restart; Mednafen 00h). Not built:
+that only NMI or a reset ends standby (HM 14.4.2; an interrupt above the mask still ends
+it here) and the WDT's settling count before the NMI is taken (HM 12.3.3).
+`tests/test_standby.py` fails on the rule before.
+
 ## U19 — Undefined register values
 
 HM table 2.1: R0–R14, GBR, MACH, MACL, PR and SR's M, Q, S, T are undefined

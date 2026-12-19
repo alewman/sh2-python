@@ -39,6 +39,10 @@ class SCI(Module):
         self.smr, self.brr, self.scr, self.tdr, self.ssr, self.rdr = 0, 0xFF, 0, 0xFF, 0x84, 0
         self._ssr_read = 0
 
+    def standby(self) -> None:
+        """Standby mode: "all registers" initialized (DOC: HM table 14.3, 13.2)."""
+        self.reset()
+
     def receive(self, byte: int) -> None:
         """A byte arrives on RxD: RDR, SSR.RDRF (ORER if RDRF was still set; HM 13.3.2)."""
         if not self.scr & 0x10:  # RE

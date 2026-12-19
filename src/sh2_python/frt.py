@@ -114,6 +114,15 @@ class FRT(Module):
         #: The φ states at which captures are due, in order (edges seen, not yet captured).
         self._captures: list[int] = []
 
+    def standby(self) -> None:
+        """Standby mode: "all registers" initialized (DOC: HM table 14.3; FTCSR "is
+        initialized to H'00 by a reset, in standby mode", HM 11.2.4). The FTOA and FTOB
+        pins keep their levels (DOC: HM 14.2.1, SBYCR.HIZ = 0 "Pin state retained in
+        standby mode"; HIZ = 1, high impedance, is not modelled)."""
+        ftoa, ftob = self.ftoa, self.ftob
+        self.reset()
+        self.ftoa, self.ftob = ftoa, ftob
+
     # -- counting ---------------------------------------------------------------
 
     @property

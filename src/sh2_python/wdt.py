@@ -40,6 +40,15 @@ class WDT(Module):
         self.rstcsr = 0x1F
         self._clock = getattr(self.chip, "clock", 0)
 
+    def standby(self) -> None:
+        """Standby mode: WTCSR bits 7-5 (OVF, WT/IT, TME) and RSTCSR initialized, WTCSR's
+        CKS2-0 and WTCNT kept (DOC: HM table 14.3, HM 12.2.2). The count after an NMI that
+        times the oscillator's settling (HM 12.3.3) is not modelled: the NMI is taken at
+        once."""
+        self.run_until(self.chip.clock)
+        self.wtcsr &= 0x1F
+        self.rstcsr = 0x1F
+
     def run_until(self, clock: int) -> None:
         last = self._clock
         self._clock = clock
