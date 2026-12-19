@@ -107,6 +107,7 @@ def fetch_files(verify_only: bool) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
             partial = Path(handle.name)
+        partial.chmod(0o644)  # mkstemp makes 0600; the emu share reads as another user
         try:
             download(entry["url"], partial)
         except OSError as error:
