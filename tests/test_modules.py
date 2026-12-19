@@ -10,7 +10,6 @@ import pytest
 from conftest import make
 
 from sh2_python import FETCH, FILL, FIRST, HIT, SH7604, THROUGH
-from sh2_python._arith import div1_step
 from sh2_python.cache import lru_victim
 from sh2_python.divu import early_state
 
@@ -128,44 +127,56 @@ def test_divu_overflow_keeps_the_early_state_in_dvdnth():
     assert divide64(chip, 1 << 60, 2, ovfie=True)[:2] == (low, high)
 
 
-def pm_example_4(dividend, divisor, steps):
-    """PM 6.19 example 4 (R2 / R0, signed) on plain values: returns R1, R2 and T."""
-    r0, r2 = divisor & 0xFFFFFFFF, dividend & 0xFFFFFFFF
-    t = r2 >> 31  # MOV R2,R3; ROTCL R3
-    r1 = 0xFFFFFFFF if t else 0  # SUBC R1,R1
-    r2 = (r2 - t) & 0xFFFFFFFF  # XOR R3,R3; SUBC R3,R2
-    q, m = r1 >> 31, r0 >> 31
-    t = q ^ m  # DIV0S R0,R1
-    for _ in range(steps):
-        t, r2 = r2 >> 31, ((r2 << 1) & 0xFFFFFFFF) | t  # ROTCL R2
-        r1, q, t = div1_step(r1, r0, t, q, m)  # DIV1 R0,R1
-    return r1, r2, t
+#: (DVDNTH, DVDNTL, DVSR) -> (DVDNTH, DVDNTL with OVFIE = 1) after the overflow: the
+#: values Ymir 0.4.1 and Mednafen 1.32.1 agree on (saturn-python validation/divu_access.py,
+#: page ``overflow``, 2026-12-19; OBSERVED, U12). The 2^31 / -1 case is not here: the
+#: detectors do not overflow it, HM 10.3.3 does (a recorded split).
+OVERFLOW_EARLY_STATES = [
+    ((0x00000001, 0x00000000, 0x00000001), (0xFFFFFFFE, 0x00000004)),
+    ((0x00000000, 0x80000000, 0x00000001), (0xFFFFFFFE, 0x00000002)),
+    ((0x00000000, 0x00000005, 0x00000000), (0x00000000, 0x0000002F)),
+    ((0xFFFFFFFF, 0xFFFFFFFB, 0x00000000), (0xFFFFFFFF, 0xFFFFFFD8)),
+    ((0x12345678, 0x9ABCDEF0, 0x00000010), (0x91A2B2E4, 0xD5E6F787)),
+    ((0x7FFFFFFF, 0xFFFFFFFF, 0x00000002), (0xFFFFFFEB, 0xFFFFFFFC)),
+    ((0x80000000, 0x00000000, 0x00000003), (0x0000001E, 0x00000003)),
+    ((0x00000010, 0x00000000, 0xFFFFFFF0), (0xFFFFFFE0, 0x00000003)),
+    ((0xFFFFFFF0, 0x00000000, 0x00000010), (0xFFFFFFE0, 0x00000004)),
+    ((0x0000000F, 0xFFFFFFFF, 0x0000000F), (0xFFFFFFE9, 0xFFFFFFFC)),
+    ((0x00000000, 0x00000000, 0x00000000), (0x00000000, 0x00000007)),
+]
 
 
-@pytest.mark.parametrize(
-    "dividend, divisor",
-    [(100, 7), (-100, 7), (100, -7), (-100, -7), (0x7FFFFFFF, 3), (-0x80000000, 0x10001)],
-)
-def test_early_state_is_the_pm_routine_after_three_steps(dividend, divisor):
-    # The routine itself is right: 32 steps, ROTCL R2, ADDC R3,R2 give the quotient.
-    _, r2, t = pm_example_4(dividend, divisor, 32)
-    r2, t = ((r2 << 1) & 0xFFFFFFFF) | t, r2 >> 31
-    q = abs(dividend) // abs(divisor) * (-1 if (dividend < 0) != (divisor < 0) else 1)
-    assert (r2 + t) & 0xFFFFFFFF == q & 0xFFFFFFFF
-    # And the DIVU's early state (HYPOTHESIS, U12) is its state after three steps.
-    r1, r2, _ = pm_example_4(dividend, divisor, 3)
-    high = 0xFFFFFFFF if dividend < 0 else 0
-    assert early_state(high, dividend & 0xFFFFFFFF, divisor & 0xFFFFFFFF) == (r1, r2)
+@pytest.mark.parametrize("case, expected", OVERFLOW_EARLY_STATES)
+def test_early_state_is_what_the_detectors_agree_on(case, expected):
+    # U12 (OBSERVED, provisional; Saturn decision 7-37): three non-restoring steps. The
+    # rule before (the PM 6.19 example-4 routine) gives DVDNTH 1 for the first case,
+    # where YabauseUT's "DIV operations" reads FFFFFFFE.
+    assert early_state(*case) == expected
+    high, low, divisor = case
+    chip, _ = bare()
+    for address, value in ((0xFFFFFF08, 2), (0xFFFFFF00, divisor), (0xFFFFFF10, high),
+                           (0xFFFFFF14, low)):  # fmt: skip
+        chip._write(address, 32, value)
+    assert (chip._read(0xFFFFFF10, 32), chip._read(0xFFFFFF14, 32)) == expected
 
 
 def test_u14_mirrors_and_word_access():
-    # U14: DVDNTH/DVDNTL read-only mirrors at +8 (MAME's map); a word access returns
-    # the matching half of the longword (a recorded choice).
+    # U14 (OBSERVED, 2026-12-19): H'FFFFFF20-3F repeat H'FFFFFF00-1F; H'18 and H'1C are
+    # words of their own that each division's end writes (remainder, quotient) and a
+    # write stores without starting a division. A word access returns the matching half
+    # of the longword (a recorded choice; the detectors differ, U14).
     chip, _ = bare()
     divide32(chip, 0x12345678, 1)
     assert chip._read(0xFFFFFF1C, 32) == 0x12345678
+    assert chip._read(0xFFFFFF34, 32) == 0x12345678
     assert chip._read(0xFFFFFF16, 16) == 0x5678
     assert chip._read(0xFFFFFF14, 16) == 0x1234
+    chip._write(0xFFFFFF1C, 32, 0x01020304)
+    assert chip._read(0xFFFFFF1C, 32) == 0x01020304
+    assert chip._read(0xFFFFFF14, 32) == 0x12345678
+    assert not chip._read(0xFFFFFF08, 32) & 1  # no division started
+    chip._write(0xFFFFFF20, 32, 0x10)  # DVSR through the repeat
+    assert chip._read(0xFFFFFF00, 32) == 0x10
 
 
 # -- the cache (HM chapter 8) ------------------------------------------------------------

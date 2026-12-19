@@ -345,7 +345,9 @@ class SH7604(
         claim(0xFFFFFE91, 0xFFFFFE91, self.power)
         claim(0xFFFFFE92, 0xFFFFFE92, self.cache)
         claim(0xFFFFFEE0, 0xFFFFFEE5, self.intc)
-        claim(0xFFFFFF00, 0xFFFFFF1F, self.divu)
+        # H'FFFFFF20-3F repeat H'FFFFFF00-1F (U14, OBSERVED: Ymir 0.4.1 and Mednafen 1.32.1
+        # read DVSR at H'FFFFFF20 and DVDNTL at H'FFFFFF34; HM marks H'FFFFFF18-3F "—").
+        claim(0xFFFFFF00, 0xFFFFFF3F, self.divu)
         claim(0xFFFFFF40, 0xFFFFFF79, self.ubc)
         claim(0xFFFFFF80, 0xFFFFFFB3, self.dmac)
         claim(0xFFFFFFE0, 0xFFFFFFFB, self.bsc)

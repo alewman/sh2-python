@@ -183,16 +183,31 @@ DVDNTL by the quotient's sign but keeps no early state in DVDNTH, and its
 harness panics on H'80000000 ÷ −1.
 
 What "the result after 6 cycles" is: Hitachi does not publish the unit's
-algorithm, no closed box at hand models it, and no SH-2 hardware is here.
-**Build** (2026-11-19 rewrite, **HYPOTHESIS**, provisional): the state after
-the first three steps of the PM's own signed division routine (PM 6.19,
-example 4: a negative dividend decremented, DIV0S, then ROTCL low / DIV1 per
-step), on DVDNTH:DVDNTL and DVSR (`divu.py` `early_state`). The routine run to
-32 steps gives the quotient (tests/test_modules.py), which is why it was
-chosen; whether the hardware's divider is that routine is unknown. A hardware
-capture (a 32X or Saturn program reading DVDNTH after an overflow) would
-settle it. The earlier build's partial result came from an emulator's source
-and was removed unread (docs/provenance.md).
+algorithm, and no SH-2 hardware is here.
+**Build** (2026-12-19, **OBSERVED**, provisional; Saturn decision 7-37): three
+steps of non-restoring division on the 32-bit partial remainder (DVDNTH):
+subtract the divisor when the last result had the divisor's sign (the first
+step: when DVDNTH has it; 0 counts as positive), add it otherwise; the
+quotient bit is 1 when the result has the divisor's sign; the remainder shifts
+left taking DVDNTL's top bit and DVDNTL shifts left taking the quotient bit
+(`divu.py` `early_state`). Ymir 0.4.1 and Mednafen 1.32.1 (closed boxes) agree
+on every value of saturn-python's `validation/divu_access.py` page `overflow`
+(11 overflowing divisions, OVFIE clear and set; DVDNTH and DVDNTL), and the
+rule gives all of them (tests/test_modules.py `OVERFLOW_EARLY_STATES`). They
+also give DVDNTH H'FFFFFFFE after 1:0 ÷ 1, which YabauseUT's "DIV operations"
+checks. Two emulators agreeing is not hardware: a hardware capture (a 32X or
+Saturn program reading DVDNTH after an overflow) would settle it.
+
+From 2026-11-19 to 2026-12-19 the build was a HYPOTHESIS: the first three
+steps of the PM's own signed division routine (PM 6.19, example 4), which
+gives DVDNTH 1 where the detectors give H'FFFFFFFE. The earlier build's
+partial result came from an emulator's source and was removed unread
+(docs/provenance.md).
+
+**Split** (recorded, not adopted): H'FFFFFFFF:80000000 ÷ H'FFFFFFFF (−2^31 ÷
+−1) on the detectors gives DVDNTL H'80000000 and DVDNTH 0 with OVFIE clear and
+set, as if the quotient 2^31 fitted; HM 10.3.3 makes it an overflow, and the
+build keeps HM (U13).
 
 ## U13 — DIVU edge cases
 
@@ -226,9 +241,24 @@ and was removed unread (docs/provenance.md).
 
 All DIVU registers except DVCR and VCRDIV must be accessed as longwords; word
 accesses read or write "undefined values" (HM 10.4.1). MAME maps DIVU "64-bit
-plus mirrors" (`sh7604.cpp`). **Build**: longword semantics, mirrors as MAME
-maps them, undefined word access returns the longword's matching half and
-records it as a choice.
+plus mirrors" (`sh7604.cpp`). **Build**: longword semantics; undefined word
+access returns the longword's matching half and records it as a choice.
+
+**H'FFFFFF18-3F** (2026-12-19, **OBSERVED**, provisional; Saturn decision
+7-37). HM 10.1.3 marks them "—". On Ymir 0.4.1 and Mednafen 1.32.1 (saturn-
+python `validation/divu_access.py` page `access`): H'FFFFFF20-3F repeat
+H'FFFFFF00-1F; H'FFFFFF18 and H'FFFFFF1C are words of their own that every
+division's end writes (the remainder and the quotient, as DVDNTH and DVDNTL),
+and a write there stores without starting a division. **Build**: so. YabauseUT's
+"DIV register access" writes H'01020304 at H'FFFFFF1C and reads it back. Until
+2026-12-19 the build read DVDNTH and DVDNTL at H'18/H'1C (MAME's map), ignored
+writes there, and left H'20-3F unclaimed (they read 0).
+
+**Split** (recorded, not adopted): word accesses to the DIVU. Both detectors
+ignore a word write of H'55 at H'FFFFFF0E (VCRDIV's low word), keep H'12 from a
+word write at H'FFFFFF0C, and read DVSR's low word at both H'FFFFFF00 and
+H'FFFFFF02. HM 10.4.1 allows word access to VCRDIV, and the order of those
+results is not HM's big-endian halves; no hardware row decides it.
 
 ## U15 — Address errors
 

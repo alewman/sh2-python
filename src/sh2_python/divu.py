@@ -20,11 +20,19 @@ Rewritten 2026-11-19 from the manuals alone (docs/provenance.md). Each rule's so
   6 states, 3 of flag setting and 3 of division. DVDNTH holds the result at that point;
   DVDNTL (and DVDNT) hold it too when OVFIE = 1, and otherwise H'7FFFFFFF for a positive
   quotient or H'80000000 for a negative one.
-- HYPOTHESIS (provisional): what "the result after 6 cycles" is. Hitachi does not
-  publish the unit's algorithm. ``early_state`` models it as the first three steps of
-  the PM's own signed division routine (PM 6.19, example 4: a negative dividend
-  decremented, DIV0S, then ROTCL low / DIV1 per step). No closed box available here
-  models these values (docs/undocumented-behavior.md U12), and no hardware was run.
+- OBSERVED (provisional; Saturn decision 7-37, 2026-12-19): what "the result after 6
+  cycles" is. Hitachi does not publish the unit's algorithm. ``early_state`` is three
+  steps of non-restoring division (add or subtract the divisor, take a quotient bit, then
+  shift), the model that gives every value Ymir 0.4.1 and Mednafen 1.32.1 agree on in
+  saturn-python's ``validation/divu_access.py`` (24 overflowing divisions, OVFIE clear
+  and set; docs/undocumented-behavior.md U12). Until 2026-12-19 it was the first three
+  steps of the PM's own routine (PM 6.19, example 4), a HYPOTHESIS no source supported.
+  No hardware was run.
+- OBSERVED (U14, 2026-12-19): H'FFFFFF18 and H'FFFFFF1C (HM: "—") are two registers of
+  their own: every division's end writes the remainder and the quotient there as in
+  DVDNTH and DVDNTL, and a write stores without starting anything; H'FFFFFF20-3F repeat
+  H'FFFFFF00-1F (the board's on-chip map). Until 2026-12-19 they read DVDNTH and DVDNTL
+  and ignored writes.
 - HYPOTHESIS: the quotient's sign when the divisor is 0 is the dividend's (a divisor of
   0 counts as positive, as DIV0S's M bit would take it); jgenesis ``d41e2d9`` (closed
   box) saturates the same way for every case tried (U13).
@@ -33,7 +41,6 @@ Rewritten 2026-11-19 from the manuals alone (docs/provenance.md). Each rule's so
 - DOC (HM 10.4.1): an access while the unit divides is extended until it finishes.
 """
 
-from sh2_python._arith import div1_step
 from sh2_python._module import LongwordModule, Register
 
 DIVIDE_STATES = 39  # HM 10.1.1, 10.3.1
@@ -57,19 +64,22 @@ def _trunc_div(a: int, b: int) -> tuple[int, int]:
 def early_state(high: int, low: int, divisor: int, steps: int = 3) -> tuple[int, int]:
     """DVDNTH and DVDNTL after an overflowing division's three division states.
 
-    HYPOTHESIS (see the module docstring): the unit runs the PM 6.19 example-4 routine.
-    A negative dividend is decremented (that routine's one's-complement step), DIV0S
-    takes Q from the dividend's sign and M from the divisor's, then each step rotates
-    the next dividend bit out of the low word (ROTCL) into a DIV1 on the high word.
+    OBSERVED (see the module docstring): non-restoring division on the 32-bit partial
+    remainder, which starts as DVDNTH. Each step subtracts the divisor when the last
+    result had the divisor's sign (for the first step: when DVDNTH has it; 0 counts as
+    positive) and adds it otherwise; the quotient bit is 1 when the result has the
+    divisor's sign; then the remainder shifts left taking DVDNTL's top bit, and DVDNTL
+    shifts left taking the quotient bit.
     """
-    if high >> 31:
-        dividend = (((high << 32) | low) - 1) & M64
-        high, low = dividend >> 32, dividend & M32
-    q, m = high >> 31, divisor >> 31
-    t = q ^ m  # DIV0S
+    negative = divisor >> 31
+    d = _signed(divisor, 32)
+    subtract = (high >> 31) == negative
     for _ in range(steps):
-        t, low = low >> 31, ((low << 1) & M32) | t  # ROTCL low
-        high, q, t = div1_step(high, divisor, t, q, m)
+        r = (_signed(high, 32) - d if subtract else _signed(high, 32) + d) & M32
+        q = int((r >> 31) == negative)
+        high = ((r << 1) | (low >> 31)) & M32
+        low = ((low << 1) | q) & M32
+        subtract = bool(q)
     return high, low
 
 
@@ -83,10 +93,14 @@ class DIVU(LongwordModule):
         Register(0xFFFFFF10, "DVDNTH", 32, None),
         Register(0xFFFFFF14, "DVDNTL", 32, None),
     )
+    # Class defaults for objects pickled before the two words existed (2026-12-19).
+    at18 = at1c = 0
 
     def __init__(self, chip: object) -> None:
         super().__init__(chip)
         self.dvsr = self.dvdnt = self.dvdnth = self.dvdntl = self.vcrdiv = 0
+        #: The words at H'FFFFFF18 and H'FFFFFF1C (U14).
+        self.at18 = self.at1c = 0
         self.dvcr = 0
         #: The clock at which the running division ends (no division: in the past).
         self.busy_until = 0
@@ -114,10 +128,14 @@ class DIVU(LongwordModule):
             return self.dvcr
         if offset == 0x0C:
             return self.vcrdiv
-        if offset in (0x10, 0x18):
+        if offset == 0x10:
             return self.dvdnth
-        if offset in (0x14, 0x1C):
+        if offset == 0x14:
             return self.dvdntl
+        if offset == 0x18:
+            return self.at18
+        if offset == 0x1C:
+            return self.at1c
         return 0
 
     def write32(self, address: int, value: int, mask: int) -> None:
@@ -139,6 +157,10 @@ class DIVU(LongwordModule):
         elif offset == 0x14:
             self.dvdntl = (self.dvdntl & ~mask) | value
             self._divide_64()
+        elif offset == 0x18:  # stored; nothing starts (U14, OBSERVED)
+            self.at18 = (self.at18 & ~mask) | value
+        elif offset == 0x1C:
+            self.at1c = (self.at1c & ~mask) | value
 
     def _wait(self) -> None:
         """An access while dividing is extended until the division ends (HM 10.4.1)."""
@@ -169,15 +191,16 @@ class DIVU(LongwordModule):
             overflow = True
         if not overflow:
             self.busy_until = self.chip.clock + DIVIDE_STATES
-            self.dvdnth = remainder & M32
-            self.dvdnt = self.dvdntl = quotient & M32
+            self.dvdnth = self.at18 = remainder & M32
+            self.dvdnt = self.dvdntl = self.at1c = quotient & M32
             return
         self.dvdnth, partial_low = early_state(high, low, self.dvsr & M32)
         if self.dvcr & 2:  # OVFIE: both halves hold the early result (table 10.2)
             self.dvdntl = partial_low
         else:  # the quotient's sign picks the saturated value (HM 10.3.3)
             self.dvdntl = 0x80000000 if (dividend < 0) != (divisor < 0) else 0x7FFFFFFF
-        self.dvdnt = self.dvdntl
+        self.dvdnt = self.at1c = self.dvdntl
+        self.at18 = self.dvdnth
         self._overflow()
 
     def state(self) -> dict[str, int]:
@@ -189,12 +212,17 @@ class DIVU(LongwordModule):
             "DVDNTH": self.dvdnth,
             "DVDNTL": self.dvdntl,
             "busy_until": self.busy_until,
+            "AT18": self.at18,
+            "AT1C": self.at1c,
         }
 
     def load_state(self, values: dict[str, int]) -> None:
         self.dvsr, self.dvdnt, self.dvcr = values["DVSR"], values["DVDNT"], values["DVCR"]
         self.vcrdiv, self.dvdnth = values["VCRDIV"], values["DVDNTH"]
         self.dvdntl, self.busy_until = values["DVDNTL"], values["busy_until"]
+        # States written before 2026-12-19 have no H'18/H'1C words: as the results then.
+        self.at18 = values.get("AT18", self.dvdnth)
+        self.at1c = values.get("AT1C", self.dvdntl)
 
 
 __all__ = ["DIVU", "early_state"]
