@@ -307,9 +307,21 @@ def test_board_wait_states_lengthen_the_cycle():
     chip.read = slow
     start = chip.clock
     chip._read(0x20000000, 32)
-    # Reset WCR: area 0 long wait = 6 (BCR1.A0LW = 11); 2 + 6 + 5 states, all of them
-    # the access's (the MA or IF that makes it lasts its cycles, PM 7.2.3).
-    assert chip.clock - start == 2 + 6 + 5
+    # Reset WCR: area 0 long wait = 3 (BCR1.A0LW = 00, C22); 2 + 3 + 5 states, all of
+    # them the access's (the MA or IF that makes it lasts its cycles, PM 7.2.3).
+    assert chip.clock - start == 2 + 3 + 5
+
+
+def test_area0_long_wait_resets_to_three_waits():
+    """C22 (provisional): BCR1.A0LW resets to 00, 3 waits (HM 7.2.1's A0LW table and the
+    appendix mark 00 as the initial value; the bit diagram's H'03F0 says 11, 6 waits).
+    Saturn decision 7-36: the slave's start from the boot ROM at reset waits. Fails on
+    the rule before (H'03F0)."""
+    for mode in ("master", "slave"):
+        chip, _ = bare(mode=mode)
+        assert chip._read(0xFFFFFFE0, 32) & 0x7FFF == 0x03C0
+        assert chip.bsc.cycle_states[0] == 2 + 3
+        assert chip.bsc.cycle_states[1] == 2 + 6  # A1LW keeps 11 (HM 7.2.1 agrees)
 
 
 def test_master_bit_reads_the_mode_pin():

@@ -122,7 +122,10 @@ RTCSR, RTCNT, RTCOR = 0xFFFFFFF0, 0xFFFFFFF4, 0xFFFFFFF8
 class BSC(LongwordModule):
     NAME = "bsc"
     REGISTERS = (
-        Register(BCR1, "BCR1", 16, 0x03F0),
+        # A0LW resets to 00, 3 waits (U25, provisional): HM 7.2.1's A0LW table and the
+        # appendix's BCR1 table mark 00 as the initial value; the bit diagram and table
+        # 7.2 give H'03F0 (A0LW = 11, 6 waits). Until 2026-12-19, H'03F0.
+        Register(BCR1, "BCR1", 16, 0x03C0),
         Register(BCR2, "BCR2", 16, 0x00FC),
         Register(WCR, "WCR", 16, 0xAAFF),
         Register(MCR, "MCR", 16, 0x0000),

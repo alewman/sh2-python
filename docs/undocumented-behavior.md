@@ -623,3 +623,25 @@ an idle bank (writes): the Manual gives one number where HM's depends on the row
 jgenesis #493 (research) read HM the same way and matched the 32xspd photograph better
 with it. **Build**: HM (manual, the chip's own document); Sega's numbers are what a
 programmer may assume in the worst common case.
+
+### C22 — BCR1.A0LW's initial value: 11 or 00
+
+HM 7.2.1's bit diagram and table 7.2 give BCR1's initial value as H'03F0 (A0LW = 11,
+6 waits); HM 7.2.1's own A0LW table marks **00, 3 waits** "(Initial value)" while its
+AHLW and A1LW tables mark 11, and the appendix's BCR1 table marks 00 for all three
+fields. With WCR's reset value (H'AAFF: every area at BCR1's long wait) the difference
+is the cost of every area-0 cycle before a boot program writes BCR1. **Build**
+(2026-12-19, provisional; Saturn decision 7-36): A0LW resets to 00 (BCR1 H'03C0, the
+slave's MASTER bit read as before); A1LW and AHLW keep 11. Until 2026-12-19 H'03F0.
+Why: the Saturn's slave SH-2 runs its boot-ROM start (a delay routine fetched from
+area 0, cache-through, a 16-bit port) at these waits; at 6 waits it reached its entry
+about 15,000 states after SSHON, after YabauseUT's slave test (a closed box) had given up
+polling (about 10,800 states) and after *Rampage World Tour*'s SINIT (about 14,000), which
+then storms. At 3 waits it arrives at about 10,000 and both run as on Ymir 0.4.1 and
+Mednafen 1.32.1 (OBSERVED; neither detector times area 0 by the BSC, so their shorter
+starts, 1,800-2,600 states, are no evidence of the count). HYPOTHESIS: which reading the
+silicon follows; a hardware program that writes BCR1 = H'03F0 and H'03C0 in turn (A0LW
+11 and 00) and times area-0 reads under each, against the time of the slave's start,
+would settle it, as would a capture of the slave's first fetches.
+`tests/test_modules.py::test_area0_long_wait_resets_to_three_waits` fails on the rule
+before. The 32X boot ROMs write BCR1 before the gated loops (rung 4 unchanged).
