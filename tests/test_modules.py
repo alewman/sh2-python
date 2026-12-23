@@ -596,7 +596,7 @@ def test_a_flag_clears_only_after_a_read_since_it_was_set(
         assert chip._read(register, width) & bit
         clear(chip)
         assert not holds() & bit
-        assert not chip._read(register, width) & bit  # a read of 0 arms nothing
+        # No read here: a read of 0 would end the old rule's stale read, and hide it.
 
 
 def test_the_read_flags_are_in_the_save_state():
