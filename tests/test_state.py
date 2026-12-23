@@ -303,6 +303,66 @@ def test_ae_blocks_transfers_until_read_as_1_and_written_0():
     assert not chip.dmac.dmaor & 4 and chip.dmac.active  # DE still 1: it restarts
 
 
+@pytest.mark.parametrize("timing", ["pipeline", "instruction"])
+@pytest.mark.parametrize("edge", ["with a transfer running", "with the DMAC idle"])
+def test_an_nmi_sets_nmif_and_stops_the_dmac(edge, timing):
+    """HM 9.2.7, 9.3.8, 9.5 note 3: NMIF set by an NMI, the DMAC running or not; no channel
+    transfers until it is read as 1 and written 0; SAR, DAR and TCR stand where the last
+    transfer left them. OBSERVED for the idle case on Mednafen 1.32.1 (Ymir 0.4.3 leaves
+    NMIF 0). Fails before 2026-12-23: NMIF was never set."""
+    ram = {}
+
+    def read(address, width, kind):
+        if address == 0x2C:
+            return 0x06000400  # vector 11
+        return 0x00090009 & ((1 << width) - 1)  # NOP
+
+    def write(address, width, value, kind):
+        ram[address] = value
+
+    chip = SH7604(read, write, timing=timing)
+    chip.pc = 0x06000100
+    chip.R[15] = 0x06008000
+    if edge == "with the DMAC idle":
+        chip.nmi = 0
+        chip.step()
+        assert chip.dmac.dmaor == 2
+    for address, value in ((SAR0, 0x06001000), (DAR0, 0x06001200), (TCR0, 4), (DMAOR, 1)):
+        chip._write(address, 32, value)
+    chip._write(CHCR0, 32, 0x5A01)  # longwords, auto-request, cycle steal
+    if edge == "with a transfer running":
+        chip.step()
+        assert chip._read(TCR0, 32) == 3
+        chip.nmi = 0
+    for _ in range(10):
+        chip.step()
+    left = 3 if edge == "with a transfer running" else 4
+    assert chip._read(TCR0, 32) == left  # none after the NMI
+    chip._write(DMAOR, 32, 1)  # NMIF not read as 1 yet: kept
+    chip.step()
+    assert chip._read(TCR0, 32) == left
+    assert chip._read(DMAOR, 32) == 3
+    chip._write(DMAOR, 32, 1)
+    for _ in range(6):
+        chip.step()
+    assert chip._read(TCR0, 32) == 0 and chip._read(CHCR0, 32) & 2
+
+
+def test_the_nmi_that_ends_standby_leaves_nmif_0():
+    """HM table 14.3: DMAOR is initialized in standby (U16; HYPOTHESIS for the edge that
+    ends it)."""
+    chip = SH7604(lambda a, w, k: 0x001B001B & ((1 << w) - 1), lambda *a: None)  # SLEEP
+    chip.pc = 0x06000100
+    chip.R[15] = 0x06008000
+    chip._write(DMAOR, 32, 1)
+    chip._write(0xFFFFFE91, 8, 0x80)  # SBYCR.SBY
+    chip.step()
+    assert chip.sleeping
+    chip.nmi = 0
+    chip.step()
+    assert not chip.sleeping and chip.dmac.dmaor == 0
+
+
 def test_a_dma_address_error_waits_for_the_delay_slot_and_ends_sleep():
     # HM 4.6.1: no address error between a delayed branch and its slot.
     h = make([0xA002, 0x0009, 0x0009, 0x0009, 0x0009])  # BRA +4; NOP (slot)

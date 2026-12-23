@@ -97,6 +97,8 @@ class CoreMixin:
         if start >= self._next_event:
             self._service_events()
         if self.dmac.active:
+            if self.nmi != self._nmi_seen:
+                self._nmi_edge()  # NMIF stops the channels (HM 9.2.7)
             self.dmac.run()
             if self.clock != start:
                 # The DMAC's cycles held the bus: the CPU's slots wait for them.
@@ -215,6 +217,12 @@ class CoreMixin:
         self._nmi_seen = level
         if bool(level) == self.intc.nmi_rising:
             self._nmi_pending = True
+            if not (self.sleeping and self.power.sbycr & 0x80):
+                self.dmac.nmi()
+            # else: standby holds DMAOR initialized (DOC: HM 9.2.7, table 14.3) and the
+            # NMI only ends it. HYPOTHESIS: the edge that ends standby leaves NMIF 0, as
+            # DMAOR reads after the Saturn's clock change on Ymir 0.4.3 and Mednafen
+            # 1.32.1 (OBSERVED, saturn-python's validation/standby_frt.py).
 
     def _interrupt_due(self) -> bool:
         if self._nmi_pending:

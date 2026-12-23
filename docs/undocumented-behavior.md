@@ -321,6 +321,14 @@ tests/test_state.py).
   page `flags`): Ymir 0.4.3 and Mednafen 1.32.1 both keep an unread OCFA and OVF;
   for TE they split (Mednafen keeps it, as the manual says; Ymir clears it unread).
   HYPOTHESIS: a flag set again while it is still 1 and already read keeps the read.
+- DMAOR.NMIF and an NMI. HM 9.2.7: "When the NMI interrupt is input while the DMAC is not
+  operating, the NMIF bit is set to 1"; no channel transfers while it is 1. **Build**
+  (2026-12-23; never set until then): the edge sets it, before the transfers of the step
+  boundary that sees it. A split (saturn-python `validation/sh2_onchip.py`, page `nmi`,
+  the DMAC idle): Mednafen 1.32.1 sets it and holds a later transfer, Ymir 0.4.3 leaves it
+  0; the manual taken. The edge that ends standby leaves it 0 (HYPOTHESIS: table 14.3
+  holds DMAOR initialized there; OBSERVED DMAOR 0 after the Saturn's clock change on both,
+  `validation/standby_frt.py`).
 - H'FFFFFE82 has no register to read (RSTCSR reads at FE83). **Build**
   (HYPOTHESIS, own choice since the 2026-11-19 rewrite): reads 0.
 - CCR (H'FFFFFE92) and a word access: HM table 4.6 allows word access to

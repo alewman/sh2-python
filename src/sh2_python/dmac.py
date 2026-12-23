@@ -89,6 +89,14 @@ class DMAC(LongwordModule):
         self._ae_nmif_read = 0
         self.active = False
 
+    def nmi(self) -> None:
+        """An NMI: DMAOR.NMIF is set, whether the DMAC runs or not, and no channel transfers
+        until it is read as 1 and written 0 (DOC: HM 9.2.7, 9.3.8 "all channels stop their
+        transfers", 9.5 note 3; U16). Until 2026-12-23 NMIF was never set. The edge is
+        seen at a step boundary, before that boundary's transfers."""
+        self.dmaor |= 2
+        self._update()
+
     # -- registers -----------------------------------------------------------------
 
     def read(self, address: int, width: int) -> int:

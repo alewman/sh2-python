@@ -89,6 +89,8 @@ class InstructionMixin:
         if start >= self._next_event:
             self._service_events()
         if self.dmac.active:
+            if self.nmi != self._nmi_seen:
+                self._nmi_edge()  # NMIF stops the channels (HM 9.2.7)
             self.dmac.run()  # its cycles hold the bus: the instruction starts after them
         target = self.delay_target
         if target < 0:
