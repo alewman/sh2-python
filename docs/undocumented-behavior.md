@@ -298,6 +298,13 @@ tests/test_state.py).
   (HM 12.2.4, figure 12.3, appendix B note). Until 2026-12-23 the code had RSTCSR's
   two keys swapped, against this note; OBSERVED as the manual says on Ymir 0.4.3 and
   Mednafen 1.32.1 (saturn-python `validation/sh2_onchip.py`, page `wdt`).
+- WDT: WTCNT and TME. HM 12.2.1: WTCNT is initialized "when the TME bit is cleared to
+  0"; 12.2.2: with TME = 0 "WTCNT is initialized to H'00 and count-up stops". **Build**
+  (2026-12-23): a WTCSR write with TME = 0 clears WTCNT (DOC), and a WTCNT write while
+  TME = 0 does not stay. The manual does not say the second outright; OBSERVED on both
+  Ymir 0.4.3 and Mednafen 1.32.1 (saturn-python `validation/sh2_onchip.py`, page `wdt`);
+  HYPOTHESIS for the chip. Until then the count was kept over a stop, so an interval
+  timer started again had a short first interval, and a write held.
 - Byte-only modules at $FFFFFE00–$FFFFFEFF, 16/32-bit at $FFFFFF00–
   (HM appendix B).
 - WDT: a WTCSR write with TME = 0 clears OVF whatever bit 7 is written as, so an

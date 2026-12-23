@@ -420,18 +420,41 @@ def test_frt_interrupt_through_ipr_and_vcr():
 def test_wdt_keyed_word_writes():
     chip, _ = bare()
     chip._write(0xFFFFFE80, 8, 0x55)  # a byte write is ignored
+    chip._write(0xFFFFFE80, 16, 0xA525)  # WTCSR: TME, φ/1024 (CKS = 5)
     chip._write(0xFFFFFE80, 16, 0x5A42)  # WTCNT
-    chip._write(0xFFFFFE80, 16, 0xA525)  # WTCSR: TME, φ/128? (CKS = 5)
     assert chip._read(0xFFFFFE81, 8) == 0x42
     assert chip._read(0xFFFFFE80, 8) & 0x27 == 0x25
+
+
+def test_wtcnt_is_cleared_and_held_at_0_while_tme_is_0():
+    """HM 12.2.1, 12.2.2: WTCNT is initialized when TME is cleared, and with TME = 0 it is
+    at H'00 (so a write then does not stay: OBSERVED alike on Ymir and Mednafen,
+    saturn-python's validation/sh2_onchip.py, page wdt, whose words these are). Until
+    2026-12-23 the count was kept and an interval timer started again had a short first
+    interval."""
+    chip, _ = bare()
+    wtcnt = lambda: chip._read(0xFFFFFE81, 8)  # noqa: E731
+    chip._write(0xFFFFFE80, 16, 0xA51F)  # TME 0
+    chip._write(0xFFFFFE80, 16, 0x5A85)
+    assert wtcnt() == 0
+    chip._write(0xFFFFFE80, 16, 0xA53F)  # TME 1, φ/8192
+    assert wtcnt() == 0
+    chip._write(0xFFFFFE80, 16, 0x5A42)
+    chip._write(0xFFFFFE80, 16, 0xA53F)  # TME stays 1: kept
+    assert wtcnt() == 0x42
+    chip._write(0xFFFFFE80, 16, 0xA51F)
+    assert wtcnt() == 0
+    chip._write(0xFFFFFE80, 16, 0xA53F)
+    assert wtcnt() == 0
+    assert chip.wdt.next_event() == 0x100 * 8192  # a whole interval
 
 
 def test_wdt_interval_overflow_requests_iti():
     chip, _ = bare()
     chip._write(0xFFFFFEE3, 8, 0x30)  # IPRA.WDTIP = 3
     chip._write(0xFFFFFEE4, 8, 0x44)  # VCRWDT.WITV
-    chip._write(0xFFFFFE80, 16, 0x5AFE)
     chip._write(0xFFFFFE80, 16, 0xA520)  # interval mode, TME, φ/2
+    chip._write(0xFFFFFE80, 16, 0x5AFE)
     chip.clock += 4
     chip._service_events()
     assert chip._read(0xFFFFFE80, 8) & 0x80
@@ -445,8 +468,8 @@ def test_wdt_write_with_tme_off_clears_ovf(stop, ovf):
     chip, _ = bare()
     chip._write(0xFFFFFEE3, 8, 0x30)  # IPRA.WDTIP = 3
     chip._write(0xFFFFFEE4, 8, 0x44)  # VCRWDT.WITV
-    chip._write(0xFFFFFE80, 16, 0x5AFF)
     chip._write(0xFFFFFE80, 16, 0xA522)  # interval mode, TME, φ/128
+    chip._write(0xFFFFFE80, 16, 0x5AFF)
     chip.clock += 128
     chip._service_events()
     assert chip._read(0xFFFFFE80, 8) & 0x80

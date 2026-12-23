@@ -115,8 +115,15 @@ class WDT(Module):
                     # A582h without reading WTCSR and storms without it. HM 12.2.2
                     # names only the read-1-write-0 clear: HYPOTHESIS for the chip.
                     self.wtcsr &= 0x7F
+                    # DOC: HM 12.2.1 (WTCNT is initialized "when the TME bit is cleared
+                    # to 0") and 12.2.2 bit 5 (TME = 0: "WTCNT is initialized to H'00 and
+                    # count-up stops").
+                    self.wtcnt = 0
                 self.chip.intc.update()
-            elif key == 0x5A:
+            elif key == 0x5A and self.wtcsr & 0x20:
+                # While TME = 0 the counter is held at H'00, so a WTCNT write then does
+                # not stay: the reading of HM 12.2.2 above that Ymir 0.4.3 and Mednafen
+                # 1.32.1 both follow (OBSERVED, U16); HYPOTHESIS for the chip.
                 self.wtcnt = data
         elif address == 0xFFFFFE82:
             # DOC: HM 12.2.4 and figure 12.3: H'5A writes RSTE and RSTS and leaves WOVF,
