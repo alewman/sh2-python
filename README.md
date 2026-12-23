@@ -99,8 +99,15 @@ campaign of such faults has been run. [docs/status.md](docs/status.md) has every
 ```console
 python -m pytest                       # the quick suite, about 15 s
 python -m pytest -m slow tests/test_rung1.py tests/test_rung4.py   # rungs 1 and 4 in full
-python scripts/fetch_references.py     # manuals, measurements, one test program: about 70 MB
+python scripts/fetch_references.py --no-repos   # manuals, measurements, one test program
+python scripts/fetch_references.py     # those, and source trees for comparison: about 70 MB
 ```
+
+The second form also clones, into `reference/src/` (git-ignored), parts of other projects'
+source at fixed commits: MAME's and ares's SH-2 files, Sega's 32X bulletins, and the SH-2 crates
+of jgenesis, which are **GPL-3.0**. jgenesis is kept there unopened, only so that a separate GPL
+tool can build it as a judge ([references and scripts](docs/references-and-scripts.md)); moving
+it out of this MIT repository's fetch is owed. `--no-repos` fetches none of them.
 
 CI runs the quick suite on CPython 3.11, 3.14 and PyPy 3.11 and rungs 1 and 4 in full, on every
 push to `main`. Rung 2 needs MAME, its `32x` romset (`MAME_ROMPATH`) and the reader's own games.
@@ -115,6 +122,7 @@ one (sh2-rust-turbo) may reorder work but must keep everything a game or player 
 bug found in a Rust version is reported here, fixed here, and carried down by merges. Three
 machines depend on this chip at a fixed commit: saturn-python at `19249d5`, sega32x-python at
 `17e33cd`, cps3-python at `d4afab5` (their manifests, 2026-12-22). sh2-rust follows `19249d5`.
+Of the repositories named here, only sh2-rust is public.
 
 ## More to read
 
