@@ -67,14 +67,35 @@ is agreement between emulators, not a measurement of the chip. Each is marked pr
 | `ad6955c` | 2026-12-19 | standby initializes the timer, the serial port and the DMA control registers (U18) | DOC: hardware manual 14.4.1, table 14.3; OBSERVED: the same two |
 | `19249d5` | 2026-12-19 | a word access at the cache control register reads it in both bytes and writes its lower byte (U16) | OBSERVED: the same two; the manual is silent |
 
+### The review of 2026-12-23
+
+An independent review read the on-chip modules against the hardware manual. Each finding was
+checked in the manual again, then run on two closed-box emulators (OBSERVED: Ymir 0.4.3 and
+Mednafen 1.32.1, through saturn-python's `validation/sh2_onchip.py`). Provisional, U16.
+
+| Commit | Change | Evidence, as tagged in the code |
+| --- | --- | --- |
+| `4cb528b` | RSTCSR's write keys: H'5A writes RSTE and RSTS, H'A5 clears WOVF; they were swapped | DOC: 12.2.4, figure 12.3; OBSERVED: both |
+| `3f3d971` | WTCNT is 0 after a WTCSR write with TME = 0, and a WTCNT write does not stay while TME = 0 | DOC: 12.2.1, 12.2.2 for the first; OBSERVED: both, for the two; the second HYPOTHESIS for the chip |
+| `2eb381e` | OCRA and OCRB are read directly, not through TEMP | DOC: 11.3; OBSERVED: both |
+| `953ba14`, `a982f5d` | a flag cleared by "read 1, then write 0" must be read again once it is set again (FTCSR, CHCR.TE, DMAOR, WTCSR.OVF, RSTCSR.WOVF) | DOC: 9.2.4, 11.2.4, 12.2.2; OBSERVED: both on OCFA and OVF, Mednafen alone on TE |
+| `4a1d510` | an NMI sets DMAOR.NMIF, which stops the DMA controller | DOC: 9.2.7; OBSERVED: Mednafen alone; that the NMI ending standby leaves it 0 is HYPOTHESIS |
+| `811dfb1`, `f1e95a1` | a watchdog overflow with RSTE = 0 resets WTCNT and WTCSR | DOC: 12.2.3; OBSERVED: Mednafen alone |
+
+`953ba14`'s message says five new cases failed before it; two did, and `a982f5d` replaced the
+others. The watchdog's part of a save state (`internal()`) holds three values now, the clock and
+the two read latches; it held the clock alone. Left open from the same review: a state taken
+after the host has moved PC does not carry that fact (up to one step's timing after a restore);
+and the serial port's SSR has the same read latch that the fourth row changed elsewhere.
+
 ## Upstream and downstream
 
 Nothing is upstream of this repository: behaviour is defined here.
 
 | Who | Follows commit | Read from | Waiting to travel |
 | --- | --- | --- | --- |
-| sh2-rust (the Rust transcription) | `19249d5` | its README and docs/status.md, 2026-12-22 | the fetch filter (request S2, built here in `d4afab5`) has no counterpart in its `src/` |
-| saturn-python | `19249d5` | its `pyproject.toml`, 2026-12-22 | nothing |
+| sh2-rust (the Rust transcription) | `19249d5` | its README and docs/status.md, 2026-12-22 | the fetch filter (request S2, built here in `d4afab5`) has no counterpart in its `src/`; the review's changes of 2026-12-23 |
+| saturn-python | `19249d5` | its `pyproject.toml`, 2026-12-22 | the review's changes of 2026-12-23 |
 | sega32x-python | `17e33cd` (2026-11-30) | its `pyproject.toml`, 2026-12-22 | everything since: the timer's input capture, the fetch filter, and the seven changes above |
 | cps3-python | `d4afab5` (2026-12-07) | its `pyproject.toml`, 2026-12-22 | the seven changes above |
 
