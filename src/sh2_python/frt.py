@@ -13,7 +13,8 @@ edges on FTCI (11). On each count:
 
 The CPU reaches FRC, OCRA/OCRB and FICR one byte at a time through the 8-bit TEMP
 register, upper byte first (HM 11.3): writing the upper byte stores it in TEMP, writing
-the lower byte writes both; reading the upper byte copies the lower into TEMP.
+the lower byte writes both; reading the upper byte copies the lower into TEMP. OCRA and
+OCRB are read directly, both bytes, and leave TEMP alone.
 
 The 32X wires FTOA to IRL0 and its software "bumps" the FRT to toggle it (U17); the
 board sees FTOA through ``on_ftoa(level, clock)``, called whenever the pin changes.
@@ -267,14 +268,18 @@ class FRT(Module):
             clock = self.chip.clock
             self._captures = [c + 4 if c - 4 <= clock < c else c for c in self._captures]
             self.chip._reschedule()
-        if address in (0xFFFFFE12, 0xFFFFFE14, 0xFFFFFE18):
-            word = {0xFFFFFE12: self.frc, 0xFFFFFE18: self.icr}.get(
-                address, self.ocrb if self.tocr & 0x10 else self.ocra
-            )
+        if address in (0xFFFFFE12, 0xFFFFFE18):
+            word = self.frc if address == 0xFFFFFE12 else self.icr
             self.temp = word & 0xFF
             return word >> 8
-        if address in (0xFFFFFE13, 0xFFFFFE15, 0xFFFFFE19):
+        if address in (0xFFFFFE13, 0xFFFFFE19):
             return self.temp
+        if address in (0xFFFFFE14, 0xFFFFFE15):
+            # DOC: HM 11.3: "When reading OCRA and OCRB, however, both upper and
+            # lower-byte data is transferred directly to the CPU without passing through
+            # TEMP" (TEMP keeps what it held). Until 2026-12-23 they were read as FRC is.
+            word = self.ocrb if self.tocr & 0x10 else self.ocra
+            return word & 0xFF if address & 1 else word >> 8
         if address == 0xFFFFFE16:
             return self.tcr
         if address == 0xFFFFFE17:

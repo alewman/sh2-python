@@ -402,6 +402,25 @@ def test_frt_16_bit_read_goes_through_temp():
     assert chip._read(0xFFFFFE12, 16) == 0x1234
 
 
+@pytest.mark.parametrize("ocrs", [0x00, 0x10])
+def test_ocr_reads_do_not_go_through_temp(ocrs):
+    """HM 11.3: OCRA and OCRB are read directly, both bytes, and leave TEMP to the FRC
+    access they fall inside. Fails on reads through TEMP (before 2026-12-23)."""
+    chip, _ = bare()
+    chip._write(0xFFFFFE16, 8, 2)  # φ/128: FRC stands still through the test
+    chip._write(0xFFFFFE17, 8, 0xE0 | ocrs)
+    chip._write(0xFFFFFE14, 16, 0x1234)
+    chip._write(0xFFFFFE12, 16, 0xAB01)
+    chip._read(0xFFFFFE12, 8)  # FRC's lower byte, 01h, goes to TEMP
+    assert chip._read(0xFFFFFE15, 8) == 0x34
+    assert chip._read(0xFFFFFE14, 8) == 0x12
+    assert chip._read(0xFFFFFE13, 8) == 0x01  # still FRC's
+    chip._write(0xFFFFFE12, 8, 0xAB)
+    chip._read(0xFFFFFE14, 8)
+    chip._write(0xFFFFFE13, 8, 0xCD)
+    assert chip._read(0xFFFFFE12, 16) == 0xABCD
+
+
 def test_frt_interrupt_through_ipr_and_vcr():
     chip, _ = bare()
     chip._write(0xFFFFFE60, 8, 0x05)  # IPRB: FRT level 5

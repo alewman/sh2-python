@@ -331,7 +331,9 @@ tests/test_state.py).
   `tests/test_modules.py::test_a_word_at_ccr_reads_it_twice_and_writes_its_lower_byte`
   fails on the rule before.
 - FRT's 16-bit registers are read and written a byte at a time through an
-  8-bit TEMP register, upper byte first (HM 11.3).
+  8-bit TEMP register, upper byte first (HM 11.3), but for reads of OCRA and OCRB,
+  which do not go through TEMP (HM 11.3; built 2026-12-23, OBSERVED alike on Ymir 0.4.3
+  and Mednafen 1.32.1, saturn-python `validation/sh2_onchip.py`, page `frt`).
 - **Build**: HM; unknowns recorded as choices.
 
 ## U17 — FTOA/FTOB and the 32X's IRL0
