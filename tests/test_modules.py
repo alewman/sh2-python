@@ -456,6 +456,31 @@ def test_wdt_write_with_tme_off_clears_ovf(stop, ovf):
     assert (chip._onchip_level != 0) == bool(ovf)
 
 
+def test_rstcsr_write_keys():
+    """HM 12.2.4, figure 12.3: H'5A writes RSTE and RSTS and leaves WOVF; H'A5 with H'00
+    clears WOVF and leaves them (OBSERVED alike on Ymir and Mednafen, saturn-python's
+    validation/sh2_onchip.py, page wdt). Fails on the keys swapped (before 2026-12-23)."""
+    chip, _ = bare()
+    rstcsr = lambda: chip._read(0xFFFFFE83, 8)  # noqa: E731
+    assert rstcsr() == 0x1F
+    chip._write(0xFFFFFE82, 16, 0x5A60)
+    assert rstcsr() == 0x7F
+    chip._write(0xFFFFFE82, 16, 0xA500)
+    assert rstcsr() == 0x7F
+    chip._write(0xFFFFFE82, 16, 0x5A00)
+    chip._write(0xFFFFFE82, 16, 0xA560)
+    assert rstcsr() == 0x1F
+    chip._write(0xFFFFFE80, 16, 0xA578)  # watchdog mode, TME, φ/2
+    chip._write(0xFFFFFE80, 16, 0x5AFF)
+    chip.clock += 4
+    chip._service_events()
+    assert rstcsr() == 0x9F  # WOVF
+    chip._write(0xFFFFFE82, 16, 0x5A40)
+    assert rstcsr() == 0xDF
+    chip._write(0xFFFFFE82, 16, 0xA500)
+    assert rstcsr() == 0x5F
+
+
 # -- address errors on on-chip sizes (HM table 4.6) ---------------------------------------
 
 

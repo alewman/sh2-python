@@ -293,9 +293,11 @@ tests/test_state.py).
 ## U16 — On-chip module register quirks
 
 - WDT: WTCSR and WTCNT are written with a word write to H'FFFFFE80 whose upper
-  byte is H'A5 (WTCSR) or H'5A (WTCNT); RSTCSR through H'FFFFFE82 (H'A5 with
-  H'00 to clear WOVF); they read at FE80, FE81 and FE83 (HM 12.2.4, appendix B
-  note).
+  byte is H'A5 (WTCSR) or H'5A (WTCNT); RSTCSR through H'FFFFFE82 (H'5A to write
+  RSTE and RSTS, H'A5 with H'00 to clear WOVF); they read at FE80, FE81 and FE83
+  (HM 12.2.4, figure 12.3, appendix B note). Until 2026-12-23 the code had RSTCSR's
+  two keys swapped, against this note; OBSERVED as the manual says on Ymir 0.4.3 and
+  Mednafen 1.32.1 (saturn-python `validation/sh2_onchip.py`, page `wdt`).
 - Byte-only modules at $FFFFFE00–$FFFFFEFF, 16/32-bit at $FFFFFF00–
   (HM appendix B).
 - WDT: a WTCSR write with TME = 0 clears OVF whatever bit 7 is written as, so an

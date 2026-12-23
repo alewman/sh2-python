@@ -9,7 +9,8 @@ the WDTOVF pin pulses, and with RSTCSR.RSTE = 1 the chip resets itself.
 Registers (HM 12.2, U16): WTCSR and WTCNT read at H'FFFFFE80 and H'FFFFFE81 but are
 written only by a **word** write to H'FFFFFE80 whose upper byte is H'A5 (WTCSR) or
 H'5A (WTCNT); RSTCSR reads at H'FFFFFE83 and is written by a word write to H'FFFFFE82:
-H'A5 to write RSTE/RSTS, H'5A with a lower byte of H'00 to clear WOVF (HM 12.2.4).
+H'5A to write RSTE/RSTS, H'A5 with a lower byte of H'00 to clear WOVF (HM 12.2.4,
+figure 12.3).
 
 Rungs 0-2 model the counter, the flags, ITI, and ``on_wdtovf``; the self-reset in
 watchdog mode is reported through ``on_wdtovf`` but does not reset the chip yet (a
@@ -118,9 +119,12 @@ class WDT(Module):
             elif key == 0x5A:
                 self.wtcnt = data
         elif address == 0xFFFFFE82:
-            if key == 0xA5:
+            # DOC: HM 12.2.4 and figure 12.3: H'5A writes RSTE and RSTS and leaves WOVF,
+            # H'A5 with H'00 clears WOVF and leaves them (U16; OBSERVED alike on two
+            # emulators). Until 2026-12-23 the two keys were swapped here.
+            if key == 0x5A:
                 self.rstcsr = (self.rstcsr & 0x80) | (data & 0x60) | 0x1F
-            elif key == 0x5A and data == 0:
+            elif key == 0xA5 and data == 0:
                 self.rstcsr &= 0x7F
         self.chip._reschedule()
 
