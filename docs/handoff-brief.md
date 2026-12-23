@@ -1,10 +1,16 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Handoff: build `sh2-python`, the SH7604 core for the 32X and the Saturn
+
+> **History.** This is the brief the core was built from in 2026-10, kept as it was written
+> (on 2026-12-22 the machine paths beside six sibling repositories' names were taken out,
+> nothing else). The current state is in [status.md](status.md), [validation.md](validation.md)
+> and [interface.md](interface.md); where they differ, they are right.
 
 ## Context you are inheriting
 
 The family's shape is **chips are cores, boards compose cores**. Each core is
 certified on its own against its oracles and pinned by the boards that use it.
-This core's first user is `sega32x-python` (`/data/emu/sega32x-python`, its
+This core's first user is `sega32x-python` (its
 Phase 0 running in parallel): two SH7604s at MCLK × 3/7 ≈ 23.01 MHz, master
 and slave on one bus. Later users are a Saturn board and ST-V. A board that
 finds a corner of this core raises it **on the core** (an issue or a PR here;
@@ -19,19 +25,19 @@ tests, composed by one chip class.
 
 Models for the code and the tooling:
 
-- `z80-python` (`/data/emu/z80-python`, v0.4.0 on PyPI): the readability
+- `z80-python` (v0.4.0 on PyPI): the readability
   contract (one instruction family per module, one mnemonic per handler
   docstring, the hardware reason as a comment on the line that encodes it),
   the **callables contract** (the constructor takes the bus callables; no
   subclassing), the tooling bar (`state.py`, `disasm.py`, `debug.py`,
   `trace.py`, `console.py`, `python -m`), `docs/` layout, oracle tiers.
-- `arm7tdmi-python` (`/data/emu/arm7tdmi-python`, Phase 0 written 2026-10-21):
+- `arm7tdmi-python` (Phase 0 written 2026-10-21):
   one callback per bus cycle with width and an access bit set, the board owning
   wait states; its `docs/handoff-brief.md` is the template of this one.
-- `sm83-python` (`/data/emu/sm83-python`): internal state visible to the board
+- `sm83-python`: internal state visible to the board
   where the hardware makes it visible.
-- `6502-python` (`/data/emu/6502-python`): on-die peripherals inside a CPU core.
-- `m68000-python` (`/data/emu/m68000-python`): `docs/claims.md`, the claim
+- `6502-python`: on-die peripherals inside a CPU core.
+- `m68000-python`: `docs/claims.md`, the claim
   boundary; contested rules kept on a gate.
 
 The user's rules that bind this work:
@@ -63,8 +69,8 @@ The user's rules that bind this work:
    ran here; the rungs.
 6. [mame-oracle.md](mame-oracle.md): the verified MAME 0.285 trace recipe and
    its traps.
-7. `/data/emu/arm7tdmi-python/docs/handoff-brief.md` and
-   `/data/emu/z80-python/docs/start-here.md` ("The embedding contract").
+7. arm7tdmi-python's `docs/handoff-brief.md` and
+   z80-python's `docs/start-here.md` ("The embedding contract").
 
 Then `python scripts/fetch_references.py` (about 70 MB) and
 `python scripts/build_referees.py` (checks MAME; has emu-tools-gpl2 build Mednafen,
