@@ -127,6 +127,23 @@ def test_divu_overflow_keeps_the_early_state_in_dvdnth():
     assert divide64(chip, 1 << 60, 2, ovfie=True)[:2] == (low, high)
 
 
+@pytest.mark.parametrize(
+    "ovfie, level, taken", [(True, 9, True), (False, 9, False), (True, 0, False)]
+)
+def test_divu_overflow_requests_its_interrupt(ovfie, level, taken):
+    # HM 10.3.3: OVF with OVFIE requests OVFI, at IPRA's DIVU level (0 masks it) with
+    # VCRDIV's vector. The overflow itself is the last thing to touch a register.
+    chip = make([0x0009] * 4).chip
+    chip.sr = 0
+    chip._write(0xFFFFFF0C, 32, 0x60)  # VCRDIV
+    chip._write(0xFFFFFEE2, 16, level << 12)  # IPRA
+    chip._write(0xFFFFFF08, 32, 2 if ovfie else 0)  # DVCR
+    chip._write(0xFFFFFF00, 32, 0)  # DVSR
+    chip._write(0xFFFFFF04, 32, 5)  # DVDNT: 5 / 0
+    chip.step()
+    assert ((chip.sr >> 4) & 15 == 9) == taken
+
+
 #: (DVDNTH, DVDNTL, DVSR) -> (DVDNTH, DVDNTL with OVFIE = 1) after the overflow: the
 #: values Ymir 0.4.1 and Mednafen 1.32.1 agree on (saturn-python validation/divu_access.py,
 #: page ``overflow``, 2026-12-19; OBSERVED, U12). The 2^31 / -1 case is not here: the

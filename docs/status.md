@@ -17,6 +17,7 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 | Quick suite, CPython 3.14.4 | `python -m pytest` | 1,287 passed, 6 deselected (the slow ones) | `19249d5` | 2026-12-22 |
 | Quick suite, PyPy 3.11.15 (7.3.23) | `python -m pytest` | 1,287 passed, 6 deselected | `19249d5` | 2026-12-22 |
 | Quick suite before `scripts/fetch_references.py` has run, CPython 3.14.4 | `python -m pytest` | 1,286 passed, 1 skipped (32xspd's program is not there), 3 deselected | `19249d5` | 2026-12-22 |
+| The same with the DIVU overflow interrupt's three cases (tests only), CPython 3.14.4 | `python -m pytest` | 1,289 passed, 1 skipped, 3 deselected | the commit that adds this row | 2026-12-23 |
 | Rung 1 in full: the 16,600-case corpus, PyPy | `python -m pytest -m slow tests/test_rung1.py` | 1 passed (one test holds all the cases) | `19249d5` | 2026-12-22 |
 | Rung 4 in full: Dunkley's loops, PyPy | `python -m pytest -m slow tests/test_rung4.py` | 1 passed | `19249d5` | 2026-12-22 |
 | Lint | `python -m ruff check .` (ruff 0.16.8) | clean | `19249d5` | 2026-12-22 |
