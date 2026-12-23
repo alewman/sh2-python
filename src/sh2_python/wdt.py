@@ -4,7 +4,8 @@
 HM chapter 12. WTCNT counts the clock WTCSR.CKS2-0 selects (φ/2 up to φ/8192) while
 WTCSR.TME = 1. On overflow (H'FF -> H'00): in interval-timer mode (WT/IT = 0) WTCSR.OVF
 is set and the ITI interrupt requested; in watchdog mode (WT/IT = 1) RSTCSR.WOVF is set,
-the WDTOVF pin pulses, and with RSTCSR.RSTE = 1 the chip resets itself.
+the WDTOVF pin pulses, and with RSTCSR.RSTE = 1 the chip resets itself; with RSTE = 0 only
+WTCSR and WTCNT are reset, which stops the timer.
 
 Registers (HM 12.2, U16): WTCSR and WTCNT read at H'FFFFFE80 and H'FFFFFE81 but are
 written only by a **word** write to H'FFFFFE80 whose upper byte is H'A5 (WTCSR) or
@@ -68,6 +69,13 @@ class WDT(Module):
         when = (last // div + (0x100 - (total - ticks))) * div
         if self.wtcsr & 0x40:  # watchdog mode
             self.rstcsr |= 0x80  # WOVF
+            if not self.rstcsr & 0x40:
+                # RSTE = 0. DOC: HM 12.2.3, "LSI not reset internally, but WTCNT and WTCSR
+                # reset within WDT" (12.4.5 says it again): the timer stops after one
+                # overflow. Until 2026-12-23 it ran on (U16).
+                self.wtcsr = 0x18
+                self.wtcnt = 0
+                self._ovf_read = 0
             if self.chip.on_wdtovf is not None:
                 self.chip.on_wdtovf(when)
         else:

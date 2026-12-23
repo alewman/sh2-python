@@ -313,6 +313,11 @@ tests/test_state.py).
   Ymir 0.4.1 and Mednafen 1.32.1 with saturn-python's `validation/wdt_iti.py`
   (A582h: one entry, WTCSR 1Ah after; A5A2h or no write: ITI again at each RTE);
   HYPOTHESIS for the chip.
+- WDT: an overflow in watchdog mode with RSTE = 0 resets WTCNT and WTCSR (HM 12.2.3,
+  12.4.5). **Build** (2026-12-23): WTCSR H'18, WTCNT 0, so one WDTOVF and the timer
+  stops; it ran on until then. A split (saturn-python `validation/sh2_onchip.py`, page
+  `wdt-overflow`): Mednafen 1.32.1 does so, Ymir 0.4.3 counts on; the manual taken. With
+  RSTE = 1 the chip's own reset is still not modelled (reported by `on_wdtovf`).
 - "Read 1, then write 0" flags (FTCSR's ICF, OCFA, OCFB, OVF; CHCR.TE; DMAOR's AE and
   NMIF; WTCSR.OVF; RSTCSR.WOVF; HM 9.2.4, 9.2.7, 11.2.4, 12.2.2, 12.2.3). **Build**
   (2026-12-23): 0 clears a flag only if it was read as 1 since it was last set. Until

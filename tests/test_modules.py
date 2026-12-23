@@ -523,6 +523,24 @@ def test_rstcsr_write_keys():
     assert rstcsr() == 0x5F
 
 
+@pytest.mark.parametrize("late", [4, 10_000])
+def test_a_watchdog_overflow_with_rste_0_resets_the_timer(late):
+    """HM 12.2.3, 12.4.5: WTCNT and WTCSR are reset, the chip is not (OBSERVED on Mednafen;
+    Ymir counts on). One WDTOVF, however late the chip looks. Fails before 2026-12-23."""
+    overflows = []
+    chip, _ = bare(on_wdtovf=overflows.append)
+    chip._write(0xFFFFFE80, 16, 0xA578)  # watchdog mode, TME, φ/2
+    chip._write(0xFFFFFE80, 16, 0x5AFF)
+    chip.clock += late
+    for _ in range(20):
+        chip._service_events()
+        chip.clock += 1000
+    assert len(overflows) == 1 and overflows[0] <= 4
+    assert chip._read(0xFFFFFE80, 8) == 0x18
+    assert chip._read(0xFFFFFE81, 8) == 0
+    assert chip._read(0xFFFFFE83, 8) == 0x9F  # WOVF
+
+
 # -- "read 1, then write 0" flags (U16) ---------------------------------------------------
 
 
