@@ -523,6 +523,97 @@ def test_rstcsr_write_keys():
     assert rstcsr() == 0x5F
 
 
+# -- "read 1, then write 0" flags (U16) ---------------------------------------------------
+
+
+def _set_ocfa(chip):
+    chip._write(0xFFFFFE12, 16, 0)  # FRC
+    chip.clock += 8 * 0x20
+    chip._service_events()
+
+
+def _set_te(chip):
+    chip._write(0xFFFFFF88, 32, 1)  # TCR0
+    chip._write(0xFFFFFF8C, 32, 0x5A01)
+    chip.dmac.run()
+
+
+def _set_ae(chip):
+    chip._write(0xFFFFFF80, 32, 0x06001002)  # SAR0, misaligned for longwords
+    chip._write(0xFFFFFF88, 32, 2)  # TCR0: AE stops it before the last, so TE stays 0
+    chip._write(0xFFFFFF8C, 32, 0x5A01)
+    chip.dmac.run()
+    chip._address_error = chip._dma_address_error = False
+    chip._write(0xFFFFFF80, 32, 0x06001000)
+
+
+def _set_ovf(chip):
+    chip._write(0xFFFFFE80, 16, 0x5AFF)
+    chip.clock += 4
+    chip._service_events()
+
+
+def _wtcsr0(chip):
+    chip._write(0xFFFFFE80, 16, 0xA520)
+
+
+def _wtcsr0_watchdog(chip):
+    chip._write(0xFFFFFE82, 16, 0xA500)
+
+
+@pytest.mark.parametrize(
+    ("ready", "raise_flag", "register", "width", "bit", "clear"),
+    [
+        (lambda c: c._write(0xFFFFFE14, 16, 0x0010), _set_ocfa, 0xFFFFFE11, 8, 0x08,
+         lambda c: c._write(0xFFFFFE11, 8, 0)),
+        (lambda c: c._write(0xFFFFFFB0, 32, 1), _set_te, 0xFFFFFF8C, 32, 2,
+         lambda c: c._write(0xFFFFFF8C, 32, 0x5A00)),
+        (lambda c: c._write(0xFFFFFFB0, 32, 1), _set_ae, 0xFFFFFFB0, 32, 4,
+         lambda c: (c._write(0xFFFFFF8C, 32, 0), c._write(0xFFFFFFB0, 32, 1))),
+        (_wtcsr0, _set_ovf, 0xFFFFFE80, 8, 0x80, _wtcsr0),
+        (lambda c: c._write(0xFFFFFE80, 16, 0xA560), _set_ovf, 0xFFFFFE83, 8, 0x80,
+         _wtcsr0_watchdog),
+    ],
+    ids=["OCFA", "TE", "AE", "OVF", "WOVF"],
+)  # fmt: skip
+def test_a_flag_clears_only_after_a_read_since_it_was_set(
+    ready, raise_flag, register, width, bit, clear
+):
+    """HM 9.2.4, 9.2.7, 11.2.4, 12.2.2, 12.2.3. Before 2026-12-23 the second round's
+    blind 0 cleared every one of them, and the first round's the WDT's two."""
+    chip, _ = bare()
+    chip._write(0xFFFFFF84, 32, 0x06002000)  # DAR0
+    chip._write(0xFFFFFF80, 32, 0x06001000)  # SAR0
+    ready(chip)
+    holds = {0xFFFFFE11: lambda: chip.frt.ftcsr, 0xFFFFFF8C: lambda: chip.dmac.channels[0].chcr,
+             0xFFFFFFB0: lambda: chip.dmac.dmaor, 0xFFFFFE80: lambda: chip.wdt.wtcsr,
+             0xFFFFFE83: lambda: chip.wdt.rstcsr}[register]  # fmt: skip
+    for _ in range(2):
+        raise_flag(chip)
+        assert holds() & bit
+        clear(chip)
+        assert holds() & bit  # unread: kept
+        assert chip._read(register, width) & bit
+        clear(chip)
+        assert not holds() & bit
+        assert not chip._read(register, width) & bit  # a read of 0 arms nothing
+
+
+def test_the_read_flags_are_in_the_save_state():
+    """OVF read as 1, then saved: the loaded chip's 0 clears it, as the original's."""
+    chip, _ = bare()
+    _wtcsr0(chip)
+    _set_ovf(chip)
+    unread = chip.capture_state()
+    chip._read(0xFFFFFE80, 8)
+    read = chip.capture_state()
+    for state, left in ((unread, 0x80), (read, 0)):
+        other, _ = bare()
+        other.restore_state(state)
+        _wtcsr0(other)
+        assert other.wdt.wtcsr & 0x80 == left
+
+
 # -- address errors on on-chip sizes (HM table 4.6) ---------------------------------------
 
 

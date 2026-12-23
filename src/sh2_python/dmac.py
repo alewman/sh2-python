@@ -74,6 +74,8 @@ class DMAC(LongwordModule):
             channel.chcr = 0
             channel.drcr = 0
         self.dmaor = 0
+        self._te_read = [0, 0]
+        self._ae_nmif_read = 0
         self.active = False
 
     def standby(self) -> None:
@@ -125,6 +127,7 @@ class DMAC(LongwordModule):
             merged = (self.dmaor & ~mask) | (value & mask)
             cleared = ~merged & self._ae_nmif_read & 0x6
             self.dmaor = (self.dmaor & 0x6 & ~cleared) | (merged & 0x9)
+            self._ae_nmif_read &= ~cleared  # set again, it must be read again
         elif address in (0xFFFFFFA0, 0xFFFFFFA8):
             channel = self.channels[(address >> 3) & 1]
             channel.vcr = ((channel.vcr & ~mask) | (value & mask)) & 0x7F
@@ -139,10 +142,13 @@ class DMAC(LongwordModule):
                 channel.tcr = ((channel.tcr & ~mask) | (value & mask)) & 0xFFFFFF
             else:
                 merged = ((channel.chcr & ~mask) | (value & mask)) & 0xFFFF
-                # TE (bit 1) clears only when written 0 after being read as 1.
+                # TE (bit 1) clears only when written 0 after being read as 1 (DOC: HM
+                # 9.2.4), so the next transfer's TE must be read again: until 2026-12-23
+                # one read let every later 0 through (U16).
                 te = channel.chcr & 2
                 if not merged & 2 and self._te_read[channel.number]:
                     te = 0
+                    self._te_read[channel.number] = 0
                 channel.chcr = (merged & ~2) | te
         self._update()
 

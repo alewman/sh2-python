@@ -297,6 +297,9 @@ class FRT(Module):
             # is an ordinary read/write bit (table 11.2 note 1).
             cleared = ~value & self._flags_read & (ICF | OCFA | OCFB | OVF)
             self.ftcsr = (self.ftcsr & ~cleared & ~CCLRA) | (value & CCLRA)
+            # A flag set again must be read again (DOC: HM 11.2.4, "read 1, then write 0").
+            # Until 2026-12-23 one read let every later 0 through.
+            self._flags_read &= ~cleared
             self.chip.intc.update()
         elif address in (0xFFFFFE12, 0xFFFFFE14):
             self.temp = value

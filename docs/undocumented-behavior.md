@@ -313,6 +313,14 @@ tests/test_state.py).
   Ymir 0.4.1 and Mednafen 1.32.1 with saturn-python's `validation/wdt_iti.py`
   (A582h: one entry, WTCSR 1Ah after; A5A2h or no write: ITI again at each RTE);
   HYPOTHESIS for the chip.
+- "Read 1, then write 0" flags (FTCSR's ICF, OCFA, OCFB, OVF; CHCR.TE; DMAOR's AE and
+  NMIF; WTCSR.OVF; RSTCSR.WOVF; HM 9.2.4, 9.2.7, 11.2.4, 12.2.2, 12.2.3). **Build**
+  (2026-12-23): 0 clears a flag only if it was read as 1 since it was last set. Until
+  then the FRT and the DMAC kept the read for ever, so a second flag cleared unread,
+  and the WDT asked for no read. OBSERVED (saturn-python `validation/sh2_onchip.py`,
+  page `flags`): Ymir 0.4.3 and Mednafen 1.32.1 both keep an unread OCFA and OVF;
+  for TE they split (Mednafen keeps it, as the manual says; Ymir clears it unread).
+  HYPOTHESIS: a flag set again while it is still 1 and already read keeps the read.
 - H'FFFFFE82 has no register to read (RSTCSR reads at FE83). **Build**
   (HYPOTHESIS, own choice since the 2026-11-19 rewrite): reads 0.
 - CCR (H'FFFFFE92) and a word access: HM table 4.6 allows word access to

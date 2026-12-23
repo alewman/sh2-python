@@ -39,6 +39,8 @@ class WDT(Module):
         self.wtcsr = 0x18
         self.wtcnt = 0
         self.rstcsr = 0x1F
+        # The flags as read since they were last set: 0 written clears only those.
+        self._ovf_read = self._wovf_read = 0
         self._clock = getattr(self.chip, "clock", 0)
 
     def standby(self) -> None:
@@ -49,6 +51,7 @@ class WDT(Module):
         self.run_until(self.chip.clock)
         self.wtcsr &= 0x1F
         self.rstcsr = 0x1F
+        self._ovf_read = self._wovf_read = 0
 
     def run_until(self, clock: int) -> None:
         last = self._clock
@@ -87,10 +90,12 @@ class WDT(Module):
     def read8(self, address: int) -> int:
         self.run_until(self.chip.clock)
         if address == 0xFFFFFE80:
+            self._ovf_read = self.wtcsr & 0x80
             return self.wtcsr
         if address == 0xFFFFFE81:
             return self.wtcnt
         if address == 0xFFFFFE83:
+            self._wovf_read = self.rstcsr & 0x80
             return self.rstcsr
         # H'FFFFFE82: HM 12.2 lists no register read there (RSTCSR reads at H'FFFFFE83).
         # HYPOTHESIS (own choice): 0, like the core's other undocumented reads.
@@ -105,8 +110,13 @@ class WDT(Module):
         key, data = value >> 8, value & 0xFF
         if address == 0xFFFFFE80:
             if key == 0xA5:
-                # OVF can only be cleared (read 1 then write 0); bits 4-3 read 1.
-                self.wtcsr = (data & 0x67) | 0x18 | (self.wtcsr & data & 0x80)
+                # OVF can only be cleared, by 0 written after it was read as 1 (DOC: HM
+                # 12.2.2, "Cleared by reading OVF, then writing 0 in OVF"; U16); bits 4-3
+                # read 1. Until 2026-12-23 any write of 0 cleared it.
+                ovf = self.wtcsr & 0x80
+                if not data & 0x80 and self._ovf_read:
+                    ovf = 0
+                self.wtcsr = (data & 0x67) | 0x18 | ovf
                 if not data & 0x20:
                     # A write with TME = 0 clears OVF too, whatever bit 7 says (U16):
                     # OBSERVED on Ymir 0.4.1 and Mednafen 1.32.1 (saturn-python's
@@ -119,6 +129,7 @@ class WDT(Module):
                     # to 0") and 12.2.2 bit 5 (TME = 0: "WTCNT is initialized to H'00 and
                     # count-up stops").
                     self.wtcnt = 0
+                self._ovf_read &= self.wtcsr
                 self.chip.intc.update()
             elif key == 0x5A and self.wtcsr & 0x20:
                 # While TME = 0 the counter is held at H'00, so a WTCNT write then does
@@ -131,8 +142,10 @@ class WDT(Module):
             # emulators). Until 2026-12-23 the two keys were swapped here.
             if key == 0x5A:
                 self.rstcsr = (self.rstcsr & 0x80) | (data & 0x60) | 0x1F
-            elif key == 0xA5 and data == 0:
+            elif key == 0xA5 and data == 0 and self._wovf_read:
+                # DOC: HM 12.2.3, "Cleared by reading WOVF, then writing 0 in WOVF".
                 self.rstcsr &= 0x7F
+                self._wovf_read = 0
         self.chip._reschedule()
 
     def state(self) -> dict[str, int]:
@@ -145,11 +158,12 @@ class WDT(Module):
         self._clock = self.chip.clock
 
     def internal(self) -> tuple[int, ...]:
-        """The clock WTCNT was last counted to."""
-        return (self._clock,)
+        """The clock WTCNT was last counted to, and OVF and WOVF as read (they clear only
+        after a read of 1)."""
+        return (self._clock, self._ovf_read, self._wovf_read)
 
     def load_internal(self, values: tuple[int, ...]) -> None:
-        (self._clock,) = values
+        self._clock, self._ovf_read, self._wovf_read = values
 
 
 __all__ = ["WDT"]
