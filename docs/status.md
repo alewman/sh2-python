@@ -40,9 +40,11 @@ on CPython and 20 s on PyPy, rung 1 in full 4 s and rung 4 in full 13 s on PyPy.
   them. The replay compares registers and written bytes and substitutes MAME's values for
   time-dependent registers, so a changed bus wait count alone would not show; a changed DIVU or
   DMAC result would. Not rerun on 2026-12-22 (it takes about half an hour and the machine was
-  shared). sh2-rust replays the same four traces with the transcribed code and records the
-  reference's counts exactly at its commit `83789b0` (its docs/status.md), which is the same
-  behaviour in another language and so is evidence that the counts still hold, not a rerun here.
+  shared). sh2-rust replays the same four traces with the transcribed code, but its record
+  does not close the gap either: its last full replay is at this repository's `1e10645`
+  (2026-12-04), and its five later gates say "rung 2 skipped (no MAME traces on this PC)" (its
+  docs/status.md). So no recorded run of the four game traces covers the December changes, in
+  either language.
 - **Speed.** The figures in validation.md ("Speed") are of 2026-10-23 and were not remeasured.
 - **Rung 5 as a rung.** Not run. Parts of it have been done piecemeal since: the module rules
   below were each compared with two closed-box emulators through saturn-python's scripts.
