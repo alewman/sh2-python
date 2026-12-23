@@ -1,6 +1,7 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Undocumented behaviour, open items, and where sources contradict
 
-Items **U1–U24** are behaviours the manuals leave unsaid, ambiguous, or say
+Items **U1–U25** are behaviours the manuals leave unsaid, ambiguous, or say
 only in passing, that a core must still decide. **C1–C22** are places where
 sources contradict each other. Each says what is known, from which tier, and
 what the build should do; "open" means nothing above emulator tier settles it.

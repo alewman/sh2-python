@@ -1,4 +1,9 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Validation: every oracle, its tier, and the plan
+
+The current counts, each with its command, commit and date, are in [status.md](status.md); this
+document says what each source can decide and records each run as it was made, oldest first.
+"Oracle" here means a source of expected answers; a "rung" is one numbered check.
 
 ## Oracle tiers
 
@@ -886,3 +891,36 @@ same clocks either way; the undriven path is one attribute test per fetched long
 was not measured (the machine was at load 45-60); sega32x-python's and saturn-python's gates
 were not run against it. Downstream: cps3-python pins `d4afab5` (its M0/M1 gate); sh2-rust and
 its -fast and -turbo tiers owe the transcription.
+
+## What ran, the module rules of 2026-12-17 to 2026-12-19, and the rerun of 2026-12-22
+
+Seven commits after the fetch filter changed module behaviour, six of them for saturn-python.
+Their evidence is in the commit messages, the code comments and
+[undocumented-behavior.md](undocumented-behavior.md) (U12, U14, U16, U18, U25, C22); no section
+of this document recorded them until now. Each has a test in the quick suite that fails on the
+rule before it:
+
+| Commit | Rule | Judge | Test |
+| --- | --- | --- | --- |
+| `bd8fad8` | a save state carries the BSC's `refresh_at` | none needed (a state must continue identically) | `tests/test_state.py` |
+| `5eca310` | a WTCSR write with TME off clears OVF (U16) | OBSERVED: Ymir 0.4.1 and Mednafen 1.32.1, closed boxes | `tests/test_modules.py` |
+| `9b60aa5` | BCR1.A0LW resets to 00 (C22) | HM gives 00 and 11 in different places; HYPOTHESIS which the chip follows; provisional | `tests/test_modules.py` |
+| `f3283c3` | DIVU: the early state after an overflow is three non-restoring steps; H'18 and H'1C are words of their own; H'20-3F repeat H'00-1F (U12, U14) | OBSERVED: Ymir 0.4.1 and Mednafen 1.32.1 agree; provisional. It replaces a HYPOTHESIS | `tests/test_modules.py` (`OVERFLOW_EARLY_STATES`, 11 divisions) |
+| `98c9002` | DMAC: a 16-byte count ends at TCR 0 inside the unit (U25) | DOC: HM figure 9.2; OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1 end with TCR 0 and split on how much of the last unit is written (the figure and Mednafen taken); provisional | `tests/test_state.py` |
+| `ad6955c` | standby initializes the FRT, the SCI and the DMAC's control registers (U18) | DOC: HM 14.4.1, table 14.3; OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1; provisional | `tests/test_standby.py` |
+| `19249d5` | a word at CCR reads it in both bytes and writes its lower byte (U16) | OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1; HM is silent; provisional | `tests/test_modules.py` |
+
+The emulators were run as closed boxes by saturn-python's `validation/` scripts
+(`divu_access.py`, `dmac_tcr16.py`, `standby_frt.py`, `ccr_word.py`); their outputs are not in
+this repository. Two emulators agreeing is not hardware: for each rule, a program on a real
+Saturn or 32X reading the register in question would settle it.
+
+**Gates, 2026-12-22, at `19249d5`** (a shared Linux machine, one run at a time): `pytest`
+1,287 passed on CPython 3.14.4 and on PyPy 3.11.15 (7.3.23), 6 slow ones deselected;
+`pytest -m slow tests/test_rung1.py` 1 passed (the 16,600 cases) and
+`pytest -m slow tests/test_rung4.py` 1 passed, both on PyPy; `ruff check .` clean. In a fresh
+clone before `scripts/fetch_references.py`, `pytest` gives 1,286 passed and 1 skipped (rung 4's
+32xspd test needs the fetched program). **Not rerun:** rung 2's four MAME replays, last recorded
+at `d4afab5` on 2026-12-07 (above). Of the seven changes, the DIVU's applies only after an
+overflow and the DMAC's only to 16-byte units whose count is not a multiple of 4; whether any of
+the four traces reaches either was not checked.

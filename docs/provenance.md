@@ -1,4 +1,8 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Provenance
+
+Dated notes are added at the end; the audit below is kept as it was written. The newest note
+(2026-12-22) says which of its rows later commits changed.
 
 Audit of 2026-11-13 (provenance audit wave 1), against the family charter's
 "Licences and provenance" rules: nothing copied or transcribed from GPL, LGPL
@@ -179,3 +183,43 @@ disassemblies (1,878,074 lines each) are the same once constants and addresses a
 the 7,488 lines that differ load addresses in read-only data, which moved with the install
 paths compiled in (sh2-python's build ran from its tree; the tool's is installed). OBSERVED;
 not a run of Saturn code, which needs a Saturn BIOS and has not been done here.
+
+## Note of 2026-12-22: what changed after the audit's tables, and the current pins
+
+Added by the documentation pass of 2026-12-22; nothing above was rewritten. No GPL source was
+opened for this note: it is drawn from this repository's commit messages, code comments and
+`docs/undocumented-behavior.md`.
+
+**Rows of "The core" that later commits changed.** The audit's rows describe the tree of
+2026-11-19. Since then, each from a closed-box run of two emulators (Ymir, GPL-3.0, and
+Mednafen 1.32.1, GPL-2.0, run as programs by saturn-python's `validation/` scripts, their source
+not read; OBSERVED), with the hardware manual where it speaks (DOC):
+
+| Piece | Commit, date | What its behaviour now rests on |
+| --- | --- | --- |
+| `divu.py` `early_state` (the audit's row says HYPOTHESIS, from PM 6.19 example 4) | `f3283c3`, 2026-12-18 | three non-restoring steps: OBSERVED, Ymir 0.4.1 and Mednafen 1.32.1 agreeing on saturn-python's `validation/divu_access.py`; provisional |
+| `divu.py` H'FFFFFF18-3F (the audit's row: MAME's BSD-3-Clause map) | `f3283c3`, 2026-12-18 | OBSERVED, the same two; provisional |
+| `wdt.py`: a WTCSR write with TME off clears OVF | `5eca310`, 2026-12-18 | OBSERVED, the same two |
+| `bsc.py`: BCR1.A0LW resets to 00 | `9b60aa5`, 2026-12-18 | HM 7.2.1 and its appendix against HM's bit diagram and table 7.2; HYPOTHESIS which the chip follows |
+| `dmac.py`: a 16-byte count ends at TCR 0 | `98c9002`, 2026-12-19 | DOC, HM figure 9.2; OBSERVED, Ymir 0.4.3 and Mednafen 1.32.1 |
+| `power.py`, `_core.py`: standby initializes the FRT, SCI and DMAC control | `ad6955c`, 2026-12-19 | DOC, HM 14.4.1 and table 14.3; OBSERVED, the same two |
+| `cache.py`: a word access at CCR | `19249d5`, 2026-12-19 | OBSERVED, the same two; HM is silent |
+| `frt.py`: input capture on FTI | `9d0629a`, 2026-12-04 | DOC, HM chapter 11 alone; the capture's place in the drive clock HYPOTHESIS |
+| `cpu.py`: the fetch filter | `d4afab5`, 2026-12-07 | own; plumbing for a board, not chip behaviour |
+
+A closed-box result is a fact about what a program printed. The wave-2 rewrite removed code
+that had been taken from Mednafen's source; these rows bring back no such code, and where the
+two emulators' outputs disagree with the hardware manual the manual is kept
+(`docs/undocumented-behavior.md`, the "Split" paragraphs of U12 and U14).
+
+**Downstream pins on 2026-12-22**, read from each manifest (the History section's `d4665d5` is
+of the old, rewritten history): saturn-python `19249d5`, sega32x-python `17e33cd`, cps3-python
+`d4afab5`; sh2-rust transcribes `19249d5`.
+
+**Still fetched.** `scripts/pinned_repos.json` holds six entries: MAME 0.285 (GPL-2.0-or-later
+as a whole; the files read are BSD-3-Clause), ares (ISC), jgenesis (GPL-3.0, unopened, kept only
+for the rung-1 harness build in emu-tools-gpl; moving it is still owed), the 32XDK repository
+and its wiki (no licence stated), and the optional SH-4 SingleStepTests corpus (no licence
+stated). `scripts/pinned_files.json` holds nine files: four manuals (Hitachi and Renesas
+copyright), Dunkley's two papers and data (CC-BY-4.0), and the 32xspd program and photograph
+(no licence stated; fetched, never committed).

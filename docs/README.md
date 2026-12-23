@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MIT -->
 # Documents
 
 Read in this order.
@@ -5,13 +6,17 @@ Read in this order.
 | Document | What it holds |
 | --- | --- |
 | [start-here.md](start-here.md) | The SH7604 and its modules; registers; the instruction set and its machine-readable sources; the pipeline; delay slots; exceptions and interrupts; the cache's address spaces; the bus as the board sees it; what the core does not own |
+| [interface.md](interface.md) | The bus functions, the pins in and out, the timer's input capture pin, the fetch filter, save states (moved from the README on 2026-12-22) |
 | [timing.md](timing.md) | The state tables; IF/MA contention, load-use, the multiplier, branches, exceptions; cache, divider, external bus and DMA costs; the hardware measurements that exist and how they compare |
-| [undocumented-behavior.md](undocumented-behavior.md) | Items U1–U20 (delay-slot PC, not-taken `BT/S`, the "2.5 cut" interrupt bug, purge ordering, overrun fetches, DIVU overflow, ...), contradictions C1–C10 between sources |
+| [undocumented-behavior.md](undocumented-behavior.md) | Items U1-U25 (delay-slot PC, not-taken `BT/S`, the "2.5 cut" interrupt bug, purge ordering, overrun fetches, DIVU overflow, ...), contradictions C1-C22 between sources |
 | [validation.md](validation.md) | Every oracle by tier with its pin, what it can decide, what ran here; what could not be found; the rung plan |
+| [status.md](status.md) | Every check as a row with its command, count, commit and date; what has not been rerun; who follows which commit; what is owed |
+| [provenance.md](provenance.md) | Where each part came from, the licences, the 2026-11 audit and rewrite, the closed-box rule |
 | [mame-oracle.md](mame-oracle.md) | The verified MAME 0.285 recipe for tracing either 32X SH-2 with its on-chip accesses, what it showed (the boot ROM's BSC settings, FRT bumping, DIVU read one clock after start), and its traps |
 | [handler-subset.md](handler-subset.md) | The restricted Python the instruction handlers keep to (state, bus methods, constructs, timing as data, sync points), checked by tests/test_handler_subset.py |
-| [requests.md](requests.md) | What boards and transcriptions have asked of the core (S1: FRT input capture on FTI, for the Saturn; built 2026-12-04) |
-| [handoff-brief.md](handoff-brief.md) | The task for the session that builds the core: decisions, the bus contract, the harness, rungs, tooling, open decisions |
+| [requests.md](requests.md) | What boards and transcriptions have asked of the core (S1: FRT input capture on FTI, for the Saturn, built 2026-12-04; S2: the fetch filter, for CPS-3, built 2026-12-07) |
+| [references-and-scripts.md](references-and-scripts.md) | What `scripts/fetch_references.py` fetches, and what each script does (moved from the README on 2026-12-22) |
+| [handoff-brief.md](handoff-brief.md) | History: the task for the session that built the core: decisions, the bus contract, the harness, rungs, tooling, open decisions |
 
 ## Findings made while gathering (2026-10-21)
 
