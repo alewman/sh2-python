@@ -1,0 +1,157 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Status
+
+What was run, with its count, commit and date; what has not been rerun; what is waiting to
+travel; what is owed. Written 2026-12-22 for commit `19249d5`. Where a number was not rerun on
+that date, the row says where it was recorded. [validation.md](validation.md) has the long form
+of every row ("What ran" sections) and says what each source can decide.
+
+The checks are called rungs. Rungs 0 to 4 are this repository's; rung 5 (the modules against the
+hardware manual and closed-box emulators) was planned as a rung of its own and has not been run
+as one; rung 6 is the machines that use this chip, which keep their own records.
+
+## Every check
+
+| Check | Command | Count | Commit | Date |
+| --- | --- | --- | --- | --- |
+| Quick suite, CPython 3.14.4 | `python -m pytest` | 1,287 passed, 6 deselected (the slow ones) | `19249d5` | 2026-12-22 |
+| Quick suite, PyPy 3.11.15 (7.3.23) | `python -m pytest` | 1,287 passed, 6 deselected | `19249d5` | 2026-12-22 |
+| Quick suite before `scripts/fetch_references.py` has run, CPython 3.14.4 | `python -m pytest` | 1,286 passed, 1 skipped (32xspd's program is not there), 3 deselected | `19249d5` | 2026-12-22 |
+| Rung 1 in full: the 16,600-case corpus, PyPy | `python -m pytest -m slow tests/test_rung1.py` | 1 passed (one test holds all the cases) | `19249d5` | 2026-12-22 |
+| Rung 4 in full: Dunkley's loops, PyPy | `python -m pytest -m slow tests/test_rung4.py` | 1 passed | `19249d5` | 2026-12-22 |
+| Lint | `python -m ruff check .` (ruff 0.16.8) | clean | `19249d5` | 2026-12-22 |
+| The whole slow suite (rung 1, rung 2's four MAME replays, rung 4), PyPy | `python -m pytest -m slow` | 6 passed, 26 minutes on a loaded shared machine | `d4afab5` | 2026-12-07, recorded in validation.md, "What ran, the fetch filter" |
+| Rung 2: four 32X games against MAME 0.285 traces, 129 M instructions | `validation/rung2/replay.py` (or the slow suite with traces in `tests/mame_traces`) | 4 of 4 register-exact; 58 events attributed to MAME | first run 2026-10-23; last recorded with the slow suite above | 2026-12-07 |
+| Rung 3: the programming manual's 80 pipeline figures | in the quick suite (`tests/test_pipeline.py`) | 80 of 80 reproduced, some as ruled (validation.md has the table) | in the quick suite's runs above | 2026-12-22 |
+| The instruction level (called rung 3i) | in the quick suite (`tests/test_instruction.py`) | 156 tests | in the quick suite's runs above | 2026-12-22 |
+| Faults put in on purpose: the fetch filter's one new line | by hand, then `tests/test_fetch_filter.py` | 2 of 2 caught (8 and 3 of 15 tests fail) | `d4afab5` | 2026-12-07 |
+| Rung 4 with a pipeline rule removed | by hand | 58, 46 and 56 of 68 loops match, against 67 with the rules in | first run of rung 4 | 2026-10-23, recorded in validation.md |
+
+The 2026-12-22 runs were made on a shared Linux machine, one at a time: the quick suite takes 11 s
+on CPython and 20 s on PyPy, rung 1 in full 4 s and rung 4 in full 13 s on PyPy.
+
+## What has not been rerun, and what that leaves open
+
+- **Rung 2 (the MAME replays) since 2026-12-07.** Between `d4afab5` and `19249d5`,
+  `git diff --stat d4afab5 19249d5 -- src tests` shows twelve source files changed (_core.py,
+  _system.py, bsc.py, cache.py, cpu.py, divu.py, dmac.py, frt.py, instruction.py, power.py,
+  sci.py, wdt.py). The
+  changes are listed below. This repository holds no record that the replays were run after
+  them. The replay compares registers and written bytes and substitutes MAME's values for
+  time-dependent registers, so a changed bus wait count alone would not show; a changed DIVU or
+  DMAC result would. Not rerun on 2026-12-22 (it takes about half an hour and the machine was
+  shared). sh2-rust replays the same four traces with the transcribed code and records the
+  reference's counts exactly at its commit `83789b0` (its docs/status.md), which is the same
+  behaviour in another language and so is evidence that the counts still hold, not a rerun here.
+- **Speed.** The figures in validation.md ("Speed") are of 2026-10-23 and were not remeasured.
+- **Rung 5 as a rung.** Not run. Parts of it have been done piecemeal since: the module rules
+  below were each compared with two closed-box emulators through saturn-python's scripts.
+
+## Changes since the last full record (2026-12-07 to 2026-12-19)
+
+Each has a test in the quick suite that fails on the rule before it. The emulators named were
+run as closed boxes by saturn-python's `validation/` scripts; their results are OBSERVED, which
+is agreement between emulators, not a measurement of the chip. Each is marked provisional in
+[undocumented-behavior.md](undocumented-behavior.md).
+
+| Commit | Date | Change | Evidence, as tagged in the code |
+| --- | --- | --- | --- |
+| `bd8fad8` | 2026-12-17 | a save state carries the bus controller's pending refresh request | found by a save-state test downstream; no hardware claim |
+| `5eca310` | 2026-12-18 | a watchdog control write with the timer off clears its overflow flag (U16) | OBSERVED: Ymir 0.4.1 and Mednafen 1.32.1 |
+| `9b60aa5` | 2026-12-18 | BCR1.A0LW resets to 00, 3 waits (C22) | the hardware manual gives both values; which one the chip follows is HYPOTHESIS |
+| `f3283c3` | 2026-12-18 | the divider's state after an overflow, and its H'18 to H'3F words (U12, U14) | OBSERVED: Ymir 0.4.1 and Mednafen 1.32.1; until this commit a HYPOTHESIS |
+| `98c9002` | 2026-12-19 | a 16-byte DMA count ends when the count reaches 0 inside the unit (U25) | DOC: hardware manual figure 9.2; OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1, which split on one detail |
+| `ad6955c` | 2026-12-19 | standby initializes the timer, the serial port and the DMA control registers (U18) | DOC: hardware manual 14.4.1, table 14.3; OBSERVED: the same two |
+| `19249d5` | 2026-12-19 | a word access at the cache control register reads it in both bytes and writes its lower byte (U16) | OBSERVED: the same two; the manual is silent |
+
+## Upstream and downstream
+
+Nothing is upstream of this repository: behaviour is defined here.
+
+| Who | Follows commit | Read from | Waiting to travel |
+| --- | --- | --- | --- |
+| sh2-rust (the Rust transcription) | `19249d5` | its README and docs/status.md, 2026-12-22 | the fetch filter (request S2, built here in `d4afab5`) has no counterpart in its `src/` |
+| saturn-python | `19249d5` | its `pyproject.toml`, 2026-12-22 | nothing |
+| sega32x-python | `17e33cd` (2026-11-30) | its `pyproject.toml`, 2026-12-22 | everything since: the timer's input capture, the fetch filter, and the seven changes above |
+| cps3-python | `d4afab5` (2026-12-07) | its `pyproject.toml`, 2026-12-22 | the seven changes above |
+
+## Branches
+
+`main` is the line; local `main` and the public `main` were the same commit on 2026-12-22. The
+other local branches (`fetch-filter`, `handler-subset`, `light-capture`, `timing-level`,
+`tools-mednafen`, and the dated December ones) are all merged into `main`, except
+`slave-start-a0lw-2026-12-19-pre-renumber`, an earlier copy of a merged branch kept from before
+its decision numbers were renumbered. `docs-2026-12-22` is this documentation pass.
+
+## Owed
+
+- A rerun of rung 2 at the current commit, recorded here.
+- Rung 5 as a rung of its own: the modules against the hardware manual, item by item, with the
+  closed-box comparisons gathered from the machines' repositories into this one's record.
+- The external clock pin FTCI, bus arbitration between two chips, standby ending only by NMI or
+  reset, and the user break controller beyond its register map (the "Not modelled" notes in
+  `frt.py`, `dmac.py`, `_core.py` and `ubc.py`).
+- A campaign of faults put in on purpose against this repository's own tests. Only the two
+  small ones in the table have been done here.
+- jgenesis' source is still fetched (unopened) for the rung-1 harness; moving that fetch to
+  emu-tools-gpl is recorded as owed in [provenance.md](provenance.md).
+- The SH toolchain and the self-written test programs of validation.md's "What could not be
+  found" remain unbuilt.
+
+## History: the README's status paragraphs
+
+> Moved whole from README.md on 2026-12-22 (as they stood at commit `19249d5`), when the README
+> was shortened. They are history: the tables above are the current state, and where the two
+> differ the tables are right. In particular the second paragraph's "now a marked HYPOTHESIS"
+> for the divider's early state was overtaken by `f3283c3` on 2026-12-18 (OBSERVED, provisional).
+
+**Status (2026-12-04): rungs 0-4 pass (2026-10-23), with rung 3i for the instruction level
+(2026-11-30) and the FRT's input capture (2026-12-04) since; the dated paragraphs below and
+docs/validation.md ("What ran") hold each count. Rung 5 (the modules against HM and closed-box
+detectors) has not been run as a rung of its own; rung 6, through the board, is
+sega32x-python's gate, which runs this core (its docs/status.md, pin `17e33cd`).**
+**Provenance rewrite (2026-11-19):** the divider's edge cases, the purge-space read
+and one WDT value, which had been taken from Mednafen's GPL source, were removed
+unread and rewritten from the Hitachi manuals; the early state the divider leaves
+after an overflow is now a marked HYPOTHESIS (docs/provenance.md, "Wave 2"; U12,
+U13). See NOTICE for the permissive sources.
+**Save states and DMA address errors (2026-11-25):** a `ChipState` now loads into a
+fresh chip and continues identically (the cache's lines, the SDRAM banks and the rest it
+used to leave out), and the DMAC's address errors are modelled (vector 10); both found by
+sh2-rust (docs/validation.md; U15). The debugger and the trace record the light
+per-step capture, `capture_state(internal=False)`; save states keep the full
+`capture_state()` (trace schema 4; docs/validation.md, last section).
+**Handler subset (2026-11-25):** the instruction handlers keep to a named subset of
+Python (docs/handler-subset.md), checked on the syntax tree by
+`tests/test_handler_subset.py`, so a cached interpreter or a generator can read them as
+data. TAS.B's bus work moved into a bus method, `_tas8`, with byte-identical traces.
+FTOA's reset level is tagged (DOC for the chip, HYPOTHESIS for the 32X: decision B6).
+**Instruction timing level (2026-11-30):** `SH7604(..., timing="instruction")` is a second,
+coarser level a board may choose: each instruction its PM table 7.2 states plus its accesses'
+extra states, no stage scheduler, the same bus cycles at the instruction's time (DOC;
+docs/timing.md, "The instruction level"; rung 3i). The default, `"pipeline"`, is unchanged and
+stays the specification. `sdram_refresh=False` leaves the BSC's refresh cycles out. Both are for
+sega32x-python's coarse profile.
+**FRT input capture (2026-12-04, request S1):** the FTI pin is modelled, for the Saturn's
+MINIT/SINIT. The board drives it with `chip.set_fti(level, clock)`; the selected edge copies
+FRC to ICR, sets ICF and, with TIER.ICIE, requests ICI (DOC: HM 11.2.3-11.2.6, 11.4.4-11.4.5,
+11.5); where in the timer drive clock the capture lands is HYPOTHESIS (frt.py). With FTI
+never driven nothing changes (docs/validation.md, "What ran, FRT input capture").
+`src/sh2_python` is the SH7604: the SH-2 CPU (all 142 forms, delay slots,
+exceptions, interrupts) with the cache, BSC, INTC, DMAC, DIVU, FRT (FTOA, FTI), WDT,
+SCI and power-down as modules beside it (the UBC is a register map only), and the
+tooling (`debug.py`, `trace.py`, `console.py`, `python -m sh2_python`). Timing is
+PM section 7's pipeline: a stage scheduler (`pipeline.py`) with IF/MA splits,
+load-use, the multiplier's `mm`, branch and exception overrun fetches, bus waits
+stretching the stage that owns the cycle, and the BSC's one-level write buffer
+(HM 7.11.2) with a CCR purge that waits behind a buffered store (U9).
+
+What passed, with numbers, is in [docs/validation.md](validation.md) ("What
+ran"): the decode table from PM appendix A against MAME's and jgenesis' decoders;
+16,600 generated cases agreed by MAME and jgenesis or ruled from the manuals; 129 M instructions of four 32X games replayed register-exact against MAME 0.285;
+all 80 SH-2 pipeline figures of PM section 7 reproduced state for state; and the
+only hardware numbers there are: Dunkley's eight CPS3 purge-order values exactly,
+67 of 68 of his CPU-resident CPS3 loops inside the board's warm samples (the 68th is
+one line fill of the board's own working set), and 32xspd's cached-read loop at the
+11 states an iteration a real 32X shows.
+
