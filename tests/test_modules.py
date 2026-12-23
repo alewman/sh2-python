@@ -571,6 +571,11 @@ def _set_ovf(chip):
     chip._service_events()
 
 
+def _set_wovf(chip):
+    chip._write(0xFFFFFE80, 16, 0xA560)  # again each time: the overflow resets WTCSR
+    _set_ovf(chip)
+
+
 def _wtcsr0(chip):
     chip._write(0xFFFFFE80, 16, 0xA520)
 
@@ -589,8 +594,7 @@ def _wtcsr0_watchdog(chip):
         (lambda c: c._write(0xFFFFFFB0, 32, 1), _set_ae, 0xFFFFFFB0, 32, 4,
          lambda c: (c._write(0xFFFFFF8C, 32, 0), c._write(0xFFFFFFB0, 32, 1))),
         (_wtcsr0, _set_ovf, 0xFFFFFE80, 8, 0x80, _wtcsr0),
-        (lambda c: c._write(0xFFFFFE80, 16, 0xA560), _set_ovf, 0xFFFFFE83, 8, 0x80,
-         _wtcsr0_watchdog),
+        (lambda c: None, _set_wovf, 0xFFFFFE83, 8, 0x80, _wtcsr0_watchdog),
     ],
     ids=["OCFA", "TE", "AE", "OVF", "WOVF"],
 )  # fmt: skip
