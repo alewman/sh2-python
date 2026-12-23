@@ -1,166 +1,150 @@
+<!-- SPDX-License-Identifier: MIT -->
 # sh2-python
 
 > **Lineage:** **sh2-python** → sh2-rust → sh2-rust-fast → sh2-rust-turbo · boards:
-> sega32x-python, saturn-python · fixes start here and flow down by merges ·
+> sega32x-python, saturn-python, cps3-python · fixes start here and flow down by merges ·
 > [family charter](https://github.com/alewman/emulator-lineage/blob/main/docs/charter.md)
 
-A readable, pure-Python **Hitachi SH-2** core, as the **SH7604** chip: the CPU
-of the Sega 32X (two of them) and the Sega Saturn (two more), and of the ST-V
-arcade board. The SH7604 is a whole microcontroller: the SH-2 CPU core plus a
-4 KB cache, a two-channel DMA controller, a divider, a free-running timer, a
-watchdog, a serial port, a bus state controller and an interrupt controller.
-They are part of the chip, so they are part of this core, each a module beside
-the CPU (the same call that put the 2A03's sound and DMA into 6502-python).
-The boards, [sega32x-python](../sega32x-python) first and Saturn/ST-V later,
-own everything outside the package.
+[![CI](https://github.com/alewman/sh2-python/actions/workflows/ci.yml/badge.svg)](https://github.com/alewman/sh2-python/actions/workflows/ci.yml)
 
-**Status (2026-12-04): rungs 0-4 pass (2026-10-23), with rung 3i for the instruction level
-(2026-11-30) and the FRT's input capture (2026-12-04) since; the dated paragraphs below and
-docs/validation.md ("What ran") hold each count. Rung 5 (the modules against HM and closed-box
-detectors) has not been run as a rung of its own; rung 6, through the board, is
-sega32x-python's gate, which runs this core (its docs/status.md, pin `17e33cd`).**
-**Provenance rewrite (2026-11-19):** the divider's edge cases, the purge-space read
-and one WDT value, which had been taken from Mednafen's GPL source, were removed
-unread and rewritten from the Hitachi manuals; the early state the divider leaves
-after an overflow is now a marked HYPOTHESIS (docs/provenance.md, "Wave 2"; U12,
-U13). See NOTICE for the permissive sources.
-**Save states and DMA address errors (2026-11-25):** a `ChipState` now loads into a
-fresh chip and continues identically (the cache's lines, the SDRAM banks and the rest it
-used to leave out), and the DMAC's address errors are modelled (vector 10); both found by
-sh2-rust (docs/validation.md; U15). The debugger and the trace record the light
-per-step capture, `capture_state(internal=False)`; save states keep the full
-`capture_state()` (trace schema 4; docs/validation.md, last section).
-**Handler subset (2026-11-25):** the instruction handlers keep to a named subset of
-Python (docs/handler-subset.md), checked on the syntax tree by
-`tests/test_handler_subset.py`, so a cached interpreter or a generator can read them as
-data. TAS.B's bus work moved into a bus method, `_tas8`, with byte-identical traces.
-FTOA's reset level is tagged (DOC for the chip, HYPOTHESIS for the 32X: decision B6).
-**Instruction timing level (2026-11-30):** `SH7604(..., timing="instruction")` is a second,
-coarser level a board may choose: each instruction its PM table 7.2 states plus its accesses'
-extra states, no stage scheduler, the same bus cycles at the instruction's time (DOC;
-docs/timing.md, "The instruction level"; rung 3i). The default, `"pipeline"`, is unchanged and
-stays the specification. `sdram_refresh=False` leaves the BSC's refresh cycles out. Both are for
-sega32x-python's coarse profile.
-**FRT input capture (2026-12-04, request S1):** the FTI pin is modelled, for the Saturn's
-MINIT/SINIT. The board drives it with `chip.set_fti(level, clock)`; the selected edge copies
-FRC to ICR, sets ICF and, with TIER.ICIE, requests ICI (DOC: HM 11.2.3-11.2.6, 11.4.4-11.4.5,
-11.5); where in the timer drive clock the capture lands is HYPOTHESIS (frt.py). With FTI
-never driven nothing changes (docs/validation.md, "What ran, FRT input capture").
-`src/sh2_python` is the SH7604: the SH-2 CPU (all 142 forms, delay slots,
-exceptions, interrupts) with the cache, BSC, INTC, DMAC, DIVU, FRT (FTOA, FTI), WDT,
-SCI and power-down as modules beside it (the UBC is a register map only), and the
-tooling (`debug.py`, `trace.py`, `console.py`, `python -m sh2_python`). Timing is
-PM section 7's pipeline: a stage scheduler (`pipeline.py`) with IF/MA splits,
-load-use, the multiplier's `mm`, branch and exception overrun fetches, bus waits
-stretching the stage that owns the cycle, and the BSC's one-level write buffer
-(HM 7.11.2) with a CCR purge that waits behind a buffered store (U9).
-What passed, with numbers, is in [docs/validation.md](docs/validation.md) ("What
-ran"): the decode table from PM appendix A against MAME's and jgenesis' decoders;
-16,600 generated cases agreed by MAME and jgenesis or ruled from the manuals; 129 M instructions of four 32X games replayed register-exact against MAME 0.285;
-all 80 SH-2 pipeline figures of PM section 7 reproduced state for state; and the
-only hardware numbers there are: Dunkley's eight CPS3 purge-order values exactly,
-67 of 68 of his CPU-resident CPS3 loops inside the board's warm samples (the 68th is
-one line fill of the board's own working set), and 32xspd's cached-read loop at the
-11 states an iteration a real 32X shows.
+The Hitachi SH-2 is the 32-bit RISC processor of the Sega 32X and the Sega Saturn (two in each),
+of Sega's ST-V arcade board and, in a close relative, of Capcom's CPS-3. The part the Sega
+machines carry, the SH7604, is a whole microcontroller: the CPU plus a 4 KB cache, a bus
+controller, a divider, timers, a DMA controller and a serial port. This repository is that chip
+in plain Python: every instruction is one ordinary method that cites the manual section its rule
+comes from. It is the specification this family's SH-2 work is built from, so it is written to
+be read and checked, not to be fast.
+
+**Choose this repository** to learn how the SH-2 and its on-chip modules work, to step through an
+SH-2 program with a debugger, or to build a machine in Python. For a Rust program, use
+[sh2-rust](https://github.com/alewman/sh2-rust). It is a chip, not a whole 32X or Saturn.
+
+## What works, and what does not
+
+**Works.** All 142 instruction forms of the SH-2, delay slots, exceptions and interrupts, and the
+chip's modules: the cache, the bus state controller (ordinary and synchronous-DRAM cycles,
+refresh, the one-level write buffer), the interrupt controller, the DMA controller, the divider,
+the free-running timer (output pin and input capture), the watchdog, the serial port, sleep and
+standby. Time is counted in clock states by a model of the five-stage pipeline Hitachi's manual
+draws, or at a coarser level (`timing="instruction"`). Also: a debugger, traces, save states.
+
+**Not here.** The user break controller is a register map only. The timer's external clock pin is
+not sampled; DRAM, pseudo-SRAM and burst-ROM cycle shapes and the bus arbitration between two
+SH-2s are not modelled (a board adds waits itself); standby can end without an NMI or a reset.
+Other SuperH chips (SH-1, SH-DSP, SH-4) are not covered. Version 0.1.0.dev0, not on PyPI.
+
+**Not known.** No SH-2 test set captured from a real chip, and no model read from its silicon,
+was found (searched 2026-10-21), so for what each instruction computes the judges are Hitachi's
+manuals; other emulators only show where to look. The only numbers here that came from hardware
+are one CPS-3 board's cache and bus measurements (one board, one author) and one photograph of a
+benchmark on a real 32X; they cover timing and the cache, not results. Several module behaviours
+the manuals leave open (such as what the divider holds after an overflow) follow what two other
+emulators agree on, or a reasoned guess ([the list](docs/undocumented-behavior.md)).
+
+## A short example
+
+```console
+git clone https://github.com/alewman/sh2-python
+cd sh2-python
+python -m pip install -e '.[dev]'   # Python 3.11 or newer, CPython or PyPy; no dependencies
+```
 
 ```python
 from sh2_python import SH7604
 
-chip = SH7604(read, write)        # read(address, width, kind), write(address, width, value, kind)
-chip.reset()                      # PC and R15 from vectors 0 and 1, through read
-states = chip.step()              # one instruction or exception sequence
+memory = bytearray(0x1000)
+memory[0:8] = bytes.fromhex("00000100" "00000800")  # reset vectors: PC, then R15 (the stack)
+memory[0x100:0x104] = bytes.fromhex("E02A" "7001")  # MOV #42,R0; ADD #1,R0
+
+def read(address, width, kind):  # one external bus cycle; width is 8, 16 or 32 bits
+    return int.from_bytes(memory[address : address + width // 8], "big")
+
+def write(address, width, value, kind):
+    memory[address : address + width // 8] = value.to_bytes(width // 8, "big")
+
+chip = SH7604(read, write)
+chip.reset()  # reads PC and R15 from vectors 0 and 1, through read
+states = chip.step()  # one instruction; returns the clock states it took
+assert chip.R[0] == 42
+states += chip.step()
+assert chip.R[0] == 43 and states == 11  # 6 + 5: each fetch here is a two-state bus cycle
 ```
 
-```sh
-python -m sh2_python ROM.bin                        # the minimal harness: run, print R0
-python -m sh2_python ROM.bin --console              # the line debugger
-pytest                                              # rungs 0-4 and 3i (fast); -m slow for all of it
+The host owns the memory and passes it in as two functions, called once for each bus cycle the
+chip makes outside itself (a cache hit makes none); `kind` says whether the cycle is a fetch, a
+cache line fill, a DMA transfer. The pins are plain attributes ([interface](docs/interface.md)).
+`python -m sh2_python IMAGE.bin` runs a flat image loaded at address 0; `--console` debugs it.
+
+## How it is tested, and what each test proves
+
+Each test is named with where its expected answers came from. The numbers are its "rung" in docs/.
+
+| Test | Its answers came from | Passing shows | It cannot show |
+| --- | --- | --- | --- |
+| 0: the decode table, generated from the programming manual's instruction table and compared with two other disassemblers over all 65,536 words | Hitachi's manual; MAME 0.285 and jgenesis, two other emulators, run as programs | each of the 53,752 defined words decodes to one form, the same form the others name | what an instruction does |
+| 1: 16,600 generated single-instruction cases | MAME and jgenesis where they agree (15,949 cases); the manuals for the other 651, each ruling cited | registers and memory after each instruction agree with both emulators, or with the manual where they split | that the emulators match the chip; timing |
+| 2: the main CPU's first 30 to 35 million instructions of each of four 32X games, 129 million in all | a MAME 0.285 trace | registers agree after every instruction, but for 58 interrupts MAME takes where the manual forbids one | timing, the cache, the divider's delay (MAME models none of them) |
+| 3: all 80 SH-2 pipeline figures of the programming manual | the manual's drawings | each stage of each instruction starts on the state the figure draws | that the figures are the chip |
+| 4: cache purge order and loop timings | measurements on one real CPS-3 board and a photograph of a benchmark on a real 32X, both published by others | the 8 purge values exactly; 67 of 68 loops that stay inside the CPU within the board's own spread; 11 states a benchmark iteration | other boards; anything that crosses the CPS-3's bus |
+| unit tests of the modules | the hardware manual; for some rules, two other emulators agreeing | the code does what the manual or the agreement says | that either is the chip |
+
+Results at commit `19249d5`, run on 2026-12-22: the quick suite (1,287 tests; rungs 0 and 3 and a
+sample of 1 and 4) passes on CPython 3.14 and PyPy 3.11, and so do rungs 1 and 4 in full. Before
+the references are fetched it is 1,286 and one skipped. Rung 2 was last recorded at `d4afab5` on
+2026-12-07; the divider, the DMA controller, the watchdog, standby and one bus reset value have
+changed since, and this repository records no rerun. Two checks were shown able to fail (rung 4
+with a pipeline rule taken out; the fetch filter with two faults put in on purpose); no wider
+campaign of such faults has been run. [docs/status.md](docs/status.md) has every row.
+
+```console
+python -m pytest                       # the quick suite, about 15 s
+python -m pytest -m slow tests/test_rung1.py tests/test_rung4.py   # rungs 1 and 4 in full
+python scripts/fetch_references.py     # manuals, measurements, one test program: about 70 MB
 ```
 
-## Interface
+CI runs the quick suite on CPython 3.11, 3.14 and PyPy 3.11 and rungs 1 and 4 in full, on every
+push to `main`. Rung 2 needs MAME, its `32x` romset (`MAME_ROMPATH`) and the reader's own games.
 
-The bus is two callables, one call per external bus cycle, at `chip.clock` (φ states since
-construction): `read(address, width, kind) -> int` and `write(address, width, value, kind)`
-(docs/handoff-brief.md, "The bus contract"). Inside a callback the board may add WAIT
-states to `chip.wait` and change the pins.
+## Where it sits in the family
 
-- **Pins in**, plain attributes the board sets: `irl` (0-15, the inverted IRL3-IRL0 level),
-  `nmi` (the level; the edge ICR.NMIE selects is detected), `dreq0`/`dreq1`, `ftci` (not
-  sampled yet).
-- **FTI**, the FRT's input capture input, takes a time: `chip.set_fti(level, clock=None)`
-  drives the pin to `level` at `clock`, in this chip's φ states (default its own
-  `chip.clock`). A board whose other master makes the edge from inside its own bus callback
-  (the Saturn: a 16-bit write to SINIT pulses the slave's FTI, to MINIT the master's) passes
-  that writer's clock, so the capture lands where the edge did even when the two chips
-  are stepped in turn. `chip.fti` reads the level; assigning it is `set_fti(level)` at
-  `chip.clock`. The pin starts at 0; a board whose FTI idles high sets it before reset.
-  The capture is due 5 to 8 states after the edge (HYPOTHESIS, frt.py) and the chip
-  reschedules for it, so ICI is taken at the boundary where it falls due. An edge at a
-  clock the FRT has already counted past is captured when it next catches up. Nothing
-  here touches the instruction handlers (docs/handler-subset.md).
-- **Pins out**, optional callables: `on_ftoa(level, clock)`, `on_ftob`, `on_dack(channel,
-  clock)`, `on_txd(byte, clock)`, `on_wdtovf(clock)`; `observe(address, width, kind)` sees
-  every CPU access.
-- **Fetch filter** (request S2, for CPS-3's decrypting cartridge CPU): `fetch_filter(address,
-  longword) -> longword`, optional, transforms each fetched instruction longword between the
-  cache, bus or data array and the decoder; full fetch address, fetches only, no time, not
-  in save states.
-- **State**: `chip.capture_state()` and `restore_state()` (a `ChipState`); the FRT's part of
-  `ChipState.internal` holds the FTI level and the captures in flight (a state saved before
-  S1 still loads, with the pin at 0 and nothing due).
+This is one of a family of emulators that keeps three versions of each part. The Python one
+(this) is the specification, where hardware behaviour is defined and corrected;
+[sh2-rust](https://github.com/alewman/sh2-rust) transcribes it line by line and must match it on
+every bus cycle; the fast one (sh2-rust-fast) makes that faster without changing a cycle; a turbo
+one (sh2-rust-turbo) may reorder work but must keep everything a game or player can observe. A
+bug found in a Rust version is reported here, fixed here, and carried down by merges. Three
+machines depend on this chip at a fixed commit: saturn-python at `19249d5`, sega32x-python at
+`17e33cd`, cps3-python at `d4afab5` (their manifests, 2026-12-22). sh2-rust follows `19249d5`.
 
-The documents in [`docs/`](docs/README.md) gather what the build needs, each fact
-with its source and tier, and the brief it was built from
-([docs/handoff-brief.md](docs/handoff-brief.md)).
+## More to read
 
-There is **no hardware-captured test corpus for the SH-2** and no die-derived
-model. The strongest evidence is Hitachi's manuals, one board's worth of CPS3
-measurements published two days before this was written, and a photograph of a
-32X benchmark: [docs/validation.md](docs/validation.md) says what each can
-decide.
+- [Start here](docs/start-here.md) (the chip, its registers, the pipeline, the cache) and
+  [interface](docs/interface.md) (the bus, the pins, save states).
+- [Timing](docs/timing.md) and [undocumented behaviour](docs/undocumented-behavior.md): the
+  pipeline rules; what the manuals leave open (U1-U25) and where sources disagree (C1-C22).
+- [Validation](docs/validation.md), [status](docs/status.md), [provenance](docs/provenance.md);
+  [references and scripts](docs/references-and-scripts.md); [the MAME recipe](docs/mame-oracle.md);
+  [the handler subset](docs/handler-subset.md); [requests](docs/requests.md) from the machines;
+  [the brief this was built from](docs/handoff-brief.md) (history).
 
-## What is fetched
+## Licence and credits
 
-Nothing third-party is committed but two small extracts, each attributed:
-`validation/rung4/dn_p2.json` (from Dunkley's CC-BY-4.0 companion data, by
-`scripts/extract_dn_rung4.py`) and the ten words of 32xspd's cached-read loop in
-`tests/test_rung4.py`. `scripts/fetch_references.py` rebuilds
-`reference/` (about 70 MB) from `scripts/pinned_files.json` (10 files pinned by
-SHA-256: the SH7604 hardware manual, three editions of the SH-1/SH-2
-programming manual, Dunkley's CPS3 measurements and their data, the 32xspd
-benchmark and its hardware photograph, Mednafen 1.32.1) and
-`scripts/pinned_repos.json` (12 repositories at full commit SHAs, sparse:
-MAME 0.285, ares, PicoDrive, jgenesis, Kronos, Yabause, Ymir, the Saturn and
-32X MiSTer SH-2 RTL, the 32XDK bulletins and wiki, and the optional SH-4
-SingleStepTests corpus).
+MIT (see [LICENSE](LICENSE) and [NOTICE](NOTICE)), for what is in this repository. The fetched
+material keeps its own terms, recorded per entry in the pin lists. Nothing third-party is
+committed but two small extracts, each attributed: `validation/rung4/dn_p2.json` (from Dunkley's
+CC-BY-4.0 companion data, by `scripts/extract_dn_rung4.py`) and the ten words of 32xspd's
+cached-read loop in `tests/test_rung4.py`. No BIOS or game ROM is downloaded or committed.
 
-```sh
-python scripts/fetch_references.py              # everything missing (~70 MB)
-python scripts/fetch_references.py --optional   # plus the 350 MB SH-4 corpus
-python scripts/fetch_references.py --verify     # check what is present
-python scripts/build_referees.py                # check MAME 0.285 + 32x romset, build Mednafen (in emu-tools-gpl2)
-```
-
-They need `git`, `curl`, `make`, a C++ compiler and SDL2/zlib development
-files (for Mednafen). No sudo. No BIOS or game ROM is downloaded: MAME's `32x`
-romset and the cartridges come from the user's own collection.
-
-## Scripts
-
-| Script | What |
-| --- | --- |
-| `scripts/fetch_references.py` | the pinned manuals, measurements, test ROM and source trees |
-| `scripts/build_referees.py` | checks MAME 0.285 and its `32x` romset; has emu-tools-gpl2 build Mednafen 1.32.1 (Saturn only) at `$EMU_TOOLS_GPL2/tools/mednafen/build/ss/bin/mednafen` |
-| `scripts/mame_trace.py` | MAME 0.285 per-instruction trace of either 32X SH-2 with its on-chip I/O accesses, and with `--bus` its external ones ([docs/mame-oracle.md](docs/mame-oracle.md)) |
-| `scripts/extract_pm_tables.py`, `scripts/gen_decode.py` | PM table A.50 from the PDF, and the decode table from it |
-| `$EMU_TOOLS_GPL/tools/sh2-python/build_jgenesis_harness.py` | the rung-1 referee harness around jgenesis' `sh2-emu`: a GPL tool kept outside this repository (docs/provenance.md, "History"); run from this checkout |
-| `validation/rung1/` | the rung-1 corpus: generator, MAME runner, gate, rulings |
-| `validation/rung2/replay.py` | the rung-2 replay of a MAME bus trace |
-| `scripts/extract_dn_rung4.py` | DN/DP's P2 loops, samples and purge values from the companion into `validation/rung4/dn_p2.json` |
-| `validation/rung4/dn.py`, `sh2asm.py` | the rung-4 run: P2's routines rebuilt (a small assembler for their forms) on a CPS3-like bus |
-| `benchmarks/harness_speed.py` | instructions per second on the minimal harness |
-
-## Licence
-
-MIT (see `LICENSE`), for what is in this repository. The fetched material keeps
-its own terms, recorded per entry in the pin lists.
+The behaviour comes from Hitachi's SH7604 Hardware Manual and SH-1/SH-2 Programming Manual and
+Renesas's SH-1/SH-2/SH-DSP Software Manual; from J.R. Dunkley (board research XeD), "Cache, Bus,
+Interrupt Order and Slowdown on a CPS3" and his purge-ordering note with their data (Zenodo,
+CC-BY-4.0); from the 32xspd benchmark and its hardware photograph (attached to jgenesis issue
+#493); and from the Sega 32X technical bulletins and the 32XDK wiki. MAME's BSD-3-Clause SH-2
+files (copyright-holders Juergen Buchmueller, R. Belmont) and ares (ISC; the ares team, Near et
+al.) were read and are cited for facts, nothing copied; their notices are in NOTICE. MAME 0.285,
+jgenesis, Ymir and Mednafen are run as closed boxes (programs whose output is read and whose
+source is not). That was not always so: the research before the build read GPL emulator source
+(Mednafen, Ymir, Kronos, Yabause, jgenesis) and srg320's unlicensed MiSTer RTL. An audit on
+2026-11-13 found three pieces of the core taken from Mednafen's code and fragments of those
+sources in the documents; all were removed unread and rewritten from the manuals on 2026-11-19.
+[docs/provenance.md](docs/provenance.md) has that record in full.
