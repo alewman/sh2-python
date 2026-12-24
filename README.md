@@ -91,11 +91,9 @@ Each test is named with where its expected answers came from. The numbers are it
 Results for the code of commit `c34d20e`, run on 2026-12-23: the quick suite (1,313 tests; rungs 0
 and 3 and a sample of 1 and 4) passes on CPython 3.14, and rungs 1 and 4 in full pass on PyPy
 3.11. Before the references are fetched the quick suite is 1,312 passed and one skipped, on
-CPython and PyPy. Rung 2 was last run here at `d4afab5` on 2026-12-07; the divider, the DMA
-controller, the timers, standby and one bus reset value have changed since. sh2-rust replayed the
-same four traces on 2026-12-23 with its transcription of `19249d5`, which has the changes up to
-2026-12-19; those of 2026-12-23 (the watchdog, the timer, the flags, the NMI's stop of the DMA
-controller) have no replay yet. Three checks were shown able to fail (rung 4 with a pipeline rule
+CPython and PyPy. Rung 2 passed here at `f1e95a1` the same day, with the watchdog, the timer, the
+flags and the NMI's stop of the DMA controller as they are now; the serial port's flag rule came
+after it. Three checks were shown able to fail (rung 4 with a pipeline rule
 taken out; the fetch filter and standby with two faults each put in on purpose); no wider campaign
 of such faults has been run. [docs/status.md](docs/status.md) has every row.
 
