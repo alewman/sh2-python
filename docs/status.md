@@ -29,7 +29,7 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 | Rung 2: four 32X games against MAME 0.285 traces, 129 M instructions | `validation/rung2/replay.py` (or the slow suite with traces in `tests/mame_traces`) | 4 of 4 register-exact; 58 events attributed to MAME | first run 2026-10-23; last recorded with the slow suite above | 2026-12-07 |
 | Quick suite after the review of 2026-12-23, references fetched, CPython 3.14 and PyPy 3.11 | `python -m pytest` | 1,307 passed, 6 deselected, on each | `f1e95a1` | 2026-12-23 |
 | The whole slow suite (rung 1, rung 2's four MAME replays, rung 4), PyPy | `python -m pytest -m slow` | 6 passed, 45 minutes on a loaded shared machine | `f1e95a1` | 2026-12-23 |
-| Quick suite with the serial port's flag rule and the state's layout number, no references fetched, CPython and PyPy | `python -m pytest` | 1,315 passed, 1 skipped, 3 deselected, on each; the slow suite not rerun | the commit that changes this row | 2026-12-23 |
+| Quick suite with the serial port's flag rule and the state's layout number, no references fetched, CPython and PyPy | `python -m pytest` | 1,315 passed, 1 skipped, 3 deselected, on each; rungs 1 and 4 in full on PyPy, 2 passed; rung 2 not rerun | the commit that changes this row | 2026-12-23 |
 | Lint | `python -m ruff check .` | clean | the same | 2026-12-23 |
 | Rung 3: the programming manual's 80 pipeline figures | in the quick suite (`tests/test_pipeline.py`) | 80 of 80 reproduced, some as ruled (validation.md has the table) | in the quick suite's runs above | 2026-12-22 |
 | The instruction level (called rung 3i) | in the quick suite (`tests/test_instruction.py`) | 156 tests | in the quick suite's runs above | 2026-12-22 |
@@ -91,7 +91,8 @@ the two read latches; it held the clock alone. So `ChipState` has a layout numbe
 (`version`, 2), and `restore_state` refuses any other before it writes. Left open from the same review: a state taken
 after the host has moved PC does not carry that fact (up to one step's timing after a restore).
 The serial port's SSR had the read latch that the fourth row changed elsewhere; it follows the
-same rule since (DOC: 13.2.7; no emulator asked). A DMAC write of TDR does not clear TDRE here,
+same rule since (DOC: 13.2.7; no emulator asked, and no game was seen to depend on it: a test
+from the manual's text is all that holds it). A DMAC write of TDR does not clear TDRE here,
 as that section says it does: open.
 
 ## Upstream and downstream
@@ -101,7 +102,7 @@ Nothing is upstream of this repository: behaviour is defined here.
 | Who | Follows commit | Read from | Waiting to travel |
 | --- | --- | --- | --- |
 | sh2-rust (the Rust transcription) | `19249d5` | its README and docs/status.md, 2026-12-22 | the fetch filter (request S2, built here in `d4afab5`) has no counterpart in its `src/`; the review's changes of 2026-12-23 |
-| saturn-python | `c34d20e` | its `pyproject.toml`, 2026-12-23 | nothing |
+| saturn-python | `c34d20e` | its `pyproject.toml`, 2026-12-23 | the serial port's flag rule, the state's layout number |
 | sega32x-python | `17e33cd` (2026-11-30) | its `pyproject.toml`, 2026-12-22 | everything since: the timer's input capture, the fetch filter, the seven changes above and the review's of 2026-12-23 |
 | cps3-python | `d4afab5` (2026-12-07) | its `pyproject.toml`, 2026-12-22 | the seven changes above and the review's of 2026-12-23 |
 
