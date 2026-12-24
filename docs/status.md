@@ -26,6 +26,7 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 | Rung 3: the programming manual's 80 pipeline figures | in the quick suite (`tests/test_pipeline.py`) | 80 of 80 reproduced, some as ruled (validation.md has the table) | in the quick suite's runs above | 2026-12-22 |
 | The instruction level (called rung 3i) | in the quick suite (`tests/test_instruction.py`) | 156 tests | in the quick suite's runs above | 2026-12-22 |
 | Faults put in on purpose: the fetch filter's one new line | by hand, then `tests/test_fetch_filter.py` | 2 of 2 caught (8 and 3 of 15 tests fail) | `d4afab5` | 2026-12-07 |
+| Faults put in on purpose: standby at the instruction level (the line removed; the line in the delay slot too) | by hand, then `tests/test_standby_instruction.py`, CPython and PyPy | 2 of 2 caught (1 of 6 cases each, at the instruction level); no other test of the quick suite fails without the line | the commit that adds this row | 2026-12-23 |
 | Rung 4 with a pipeline rule removed | by hand | 58, 46 and 56 of 68 loops match, against 67 with the rules in | first run of rung 4 | 2026-10-23, recorded in validation.md |
 
 The 2026-12-22 runs were made on a shared Linux machine, one at a time: the quick suite takes 11 s
