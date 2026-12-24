@@ -45,6 +45,7 @@ from sh2_python.dmac import DMAC
 from sh2_python.frt import FRT
 from sh2_python.instruction import InstructionMixin
 from sh2_python.intc import INTC
+from sh2_python.middle import MiddleMixin
 from sh2_python.pipeline import CLASSES, EXCEPTIONS, PLANS, PR_BIT, PipelineMixin, Plan
 from sh2_python.power import Power
 from sh2_python.sci import SCI
@@ -139,8 +140,8 @@ _NAMES, _PLANS, _LOAD_DEST, _USES, _SLOT_ILLEGAL, _BLOCKS = _build_tables()
 #: The instruction level's states per opcode (instruction.py): PM table 7.2's, by the class
 #: each opcode's plan names (an undefined code's is the illegal sequence's).
 _STATES = [{**CLASSES, **EXCEPTIONS}[plan.name].states for plan in _PLANS]
-#: The timing levels a chip can be built with (instruction.py, pipeline.py).
-TIMING_LEVELS = ("pipeline", "instruction")
+#: The timing levels a chip can be built with (instruction.py, middle.py, pipeline.py).
+TIMING_LEVELS = ("pipeline", "middle", "instruction")
 
 
 class _LazyTable:
@@ -168,6 +169,7 @@ class SH7604(
     CoreMixin,
     PipelineMixin,
     InstructionMixin,
+    MiddleMixin,
 ):
     """The Hitachi SH7604: an SH-2 CPU with cache, DMAC, DIVU, FRT, WDT, SCI, BSC, INTC, UBC.
 
@@ -186,9 +188,10 @@ class SH7604(
       undefined (R0-R14, GBR, MACH, MACL, PR, SR's M Q S T). Default 0 (U19).
     * ``timing``: ``"pipeline"`` (the default: PM section 7's stage scheduler,
       ``pipeline.py``) or ``"instruction"`` (each instruction its PM table 7.2 states plus
-      its accesses' extra states, no scheduler: ``instruction.py``). Chosen per board, at
-      construction; the bus cycles are the same kinds in the same order at either level,
-      their times differ.
+      its accesses' extra states, no scheduler: ``instruction.py``) or ``"middle"`` (that,
+      and the load-use, fetch and multiplier stalls one instruction leaves the next:
+      ``middle.py``). Chosen per board, at construction; the data cycles are the same kinds
+      in the same order at every level, their times differ.
     * ``sdram_refresh``: whether the BSC makes its auto-refresh cycles (HM 7.5.7). Default
       True. False is a board's coarser profile: RTCNT and CMI still count, no refresh cycle
       is made and no bank is closed by one (bsc.py).
@@ -235,7 +238,7 @@ class SH7604(
         if area0_width not in (8, 16, 32):
             raise ValueError("area0_width must be 8, 16 or 32")
         if timing not in TIMING_LEVELS:
-            raise ValueError('timing must be "pipeline" or "instruction"')
+            raise ValueError('timing must be "pipeline", "middle" or "instruction"')
         for name, value in (("observe", observe), ("fetch_filter", fetch_filter),
                             ("on_ftoa", on_ftoa), ("on_ftob", on_ftob),
                             ("on_dack", on_dack), ("on_txd", on_txd),
@@ -327,15 +330,20 @@ class SH7604(
         self._pipeline_reset()
 
         # The timing level (instruction.py): the default runs the pipeline level's methods
-        # untouched; "instruction" binds its own three over them on this instance.
+        # untouched; "instruction" and "middle" bind their own three over them on this instance.
         self.timing = timing
         self._states = _STATES
         self._exception_states = {name: EXCEPTIONS[name].states for name in EXCEPTIONS}
         self._instruction_reset()
+        self._middle_reset()
         if timing == "instruction":
             self.step = self._step_instruction
             self._ma_next = self._ma_next_instruction
             self._exception = self._exception_instruction
+        elif timing == "middle":
+            self.step = self._step_middle
+            self._ma_next = self._ma_next_middle
+            self._exception = self._exception_middle
 
     # -- the on-chip register map ------------------------------------------------------
 
@@ -468,6 +476,7 @@ class SH7604(
             modules={module.NAME: module.state() for module in self.modules},
             dma_address_error=self._dma_address_error,
             internal=held,
+            timing=self.timing,
         )
 
     @property
@@ -481,10 +490,15 @@ class SH7604(
 
     def restore_state(self, state: ChipState) -> None:
         """Load a :class:`ChipState` (registers, in-flight state, every module). One of
-        another layout is refused (``ValueError``) with the chip untouched."""
+        another layout is refused (``ValueError``) with the chip untouched; so is one with
+        something in flight that was saved at another timing level."""
         version = getattr(state, "version", 1)  # unset in a pickle from before the number
         if version != STATE_VERSION:
             raise ValueError(f"a state of layout {version}, this core reads {STATE_VERSION}")
+        if state.pipeline and state.timing not in ("", self.timing):
+            raise ValueError(
+                f'a state of the "{state.timing}" level, this chip runs "{self.timing}"'
+            )
         self.R = list(state.r)
         self.sr = state.sr & SR_MASK
         self.gbr, self.vbr = state.gbr, state.vbr

@@ -17,6 +17,11 @@ What a board or a program that uses this core will notice. The full record is
 - **`TRAPA` and illegal instructions** at an address that is a multiple of 4 make the manual's bus fetch of the
   third instruction (figures 7.93, 7.97). It was missing there and could come 64 slots later; with
   `read_cycles=False` this is the only timing that differs from before.
-- **Save states have layout 3**; a state of another layout is refused (`ValueError`). A state without
+- **Save states had layout 3** before the middle level came; a state of another layout is refused (`ValueError`). A state without
   pipeline data no longer keeps the taking chip's own unfinished accesses.
+- **A third timing level**, `SH7604(..., timing="middle")`: the instruction level with the load-use,
+  fetch and multiplier stalls between instructions ([docs/middle-level.md](docs/middle-level.md)). The
+  default and the other two levels do not change.
+- **Save states have layout 4** and name their timing level (`ChipState.timing`): one with something in
+  flight is refused at another level.
 - New in a data callback: `chip.access_width`, the width of the access the bus cycle belongs to.

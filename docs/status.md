@@ -31,6 +31,10 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 | The whole slow suite (rung 1, rung 2's four MAME replays, rung 4), PyPy | `python -m pytest -m slow` | 6 passed, 45 minutes on a loaded shared machine | `f1e95a1` | 2026-12-23 |
 | Quick suite with the serial port's flag rule and the state's layout number, no references fetched, CPython and PyPy | `python -m pytest` | 1,315 passed, 1 skipped, 3 deselected, on each; rungs 1 and 4 in full on PyPy, 2 passed; rung 2 not rerun | the commit that changes this row | 2026-12-23 |
 | Lint | `python -m ruff check .` | clean | the same | 2026-12-23 |
+| The middle level ([middle-level.md](middle-level.md)): quick suite without the references, CPython 3.14 and PyPy 3.11 | `python -m pytest` | 1,585 passed, 1 skipped, 4 deselected, on each; 56 of them `tests/test_middle.py` | the commit that adds this row | 2026-12-24 |
+| Rungs 1 and 4 in full, rung 4 at the middle level too, PyPy | `python -m pytest -m slow tests/test_rung1.py tests/test_rung4.py tests/test_middle.py` | 3 passed; rung 2 not rerun | the same | 2026-12-24 |
+| Faults put in on purpose, 19 of them in the middle level | `python scripts/seeded_faults.py`, PyPy | 66 of 66 caught | the same | 2026-12-24 |
+| The other two levels against `f6669f2`: every step's clock, PC and registers and every bus cycle | scratch: 1,500 random programs of 300 steps and 200 of 700 with interrupts, at each level | identical | the same | 2026-12-24 |
 | Rung 3: the programming manual's 80 pipeline figures | in the quick suite (`tests/test_pipeline.py`) | 80 of 80 reproduced, some as ruled (validation.md has the table) | in the quick suite's runs above | 2026-12-22 |
 | The instruction level (called rung 3i) | in the quick suite (`tests/test_instruction.py`) | 156 tests | in the quick suite's runs above | 2026-12-22 |
 | Faults put in on purpose: the fetch filter's one new line | by hand, then `tests/test_fetch_filter.py` | 2 of 2 caught (8 and 3 of 15 tests fail) | `d4afab5` | 2026-12-07 |

@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Put one-line faults into a copy of the core and see that the tests catch each.
 
-    python scripts/seeded_faults.py            # the two test files against every fault
+    python scripts/seeded_faults.py            # the test files against every fault
     python scripts/seeded_faults.py 0 20       # the first twenty only (a slow machine: in parts)
 
-Only the read cycles (docs/read-cycles.md), a state without pipeline data and a trap's fetches have
-faults here so far; tests/test_read_cycles.py and tests/test_state.py run against each.
+Only the read cycles (docs/read-cycles.md), a state without pipeline data, a trap's fetches and the
+middle timing level (docs/middle-level.md) have faults here so far; the tests named in ``TESTS`` run
+against each.
 The unchanged copy runs first and must pass. A fault counts as caught when pytest exits 1 (a test
 failed) or runs past the time limit; any other exit is an error of the fault, not a catch.
 """
@@ -22,7 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SECONDS = 120
-CORE, BSC, CPU, PIPE = "_core.py", "bsc.py", "cpu.py", "pipeline.py"
+CORE, BSC, CPU, PIPE, MIDDLE = "_core.py", "bsc.py", "cpu.py", "pipeline.py", "middle.py"
+TESTS = ["tests/test_middle.py", "tests/test_read_cycles.py", "tests/test_state.py"]
 
 #: (name, file, text, replacement, which occurrence of the text).
 FAULTS = [
@@ -128,6 +130,49 @@ FAULTS = [
     ("read_cycles=False keeps the extra state", CPU, "1 if read_cycles else 0", "1", 0),
     ("read_cycles=False keeps the idle states", CPU,
      'read_cycles and mode == "master"', 'mode == "master"', 0),
+    ("middle: the last MA is not carried", MIDDLE,
+     "self._p_lu_slot = 1 if mas and mas[-1] == 1 + stall else 0", "self._p_lu_slot = 0", 0),
+    ("middle: the carried values are not in a loaded state", PIPE,
+     "            self._p_fetch_line, self._p_mm_end, self._p_lu_dest, self._p_lu_slot,\n"
+     "            self._fl0, self._fv0, self._fl1, self._fv1,\n"
+     "            self._wb_end, self._ccr_at, self._ccr_value,\n        ) = values[:16]",
+     "            self._p_fetch_line, *_,\n        ) = values[:16]\n"
+     "        self._fl0, self._fv0, self._fl1, self._fv1 = values[9:13]\n"
+     "        self._wb_end, self._ccr_at, self._ccr_value = values[13:16]",
+     0),
+    ("middle: the loaded register is not carried", MIDDLE,
+     "self._p_lu_dest = self._load_dest[op]", "self._p_lu_dest = 0", 0),
+    ("middle: the multiplier's end is not carried", MIDDLE,
+     "self._p_mm_end = opened + took + plan.mm", "pass", 0),
+    ("middle: the multiplier's end is that of its MA", MIDDLE,
+     "self._p_mm_end = opened + took + plan.mm", "self._p_mm_end = opened + took", 0),
+    ("middle: no load-use split", MIDDLE, "self._uses[op] & self._p_lu_dest", "0", 0),
+    ("middle: no split with a fetch", MIDDLE, "or (new and stall == 0)", "or False", 0),
+    ("middle: a split where the next ID is held", MIDDLE, "or (new and stall == 0)", "or new", 0),
+    ("middle: a slot's fetch by its own address", MIDDLE,
+     "new = target & 2 if target >= 0 else not pc & 2", "new = not pc & 2", 0),
+    ("middle: no split inside an instruction", MIDDLE,
+     "stall if new and stall and plain else -1", "-1", 0),
+    ("middle: MAC at table 7.2's 3 states", MIDDLE,
+     "1 + stall if plain else self._states[op]", "self._states[op]", 0),
+    ("middle: the accesses back to back", MIDDLE,
+     "self.clock = self._i_open = self._p_ex + slot + self._i_extra",
+     "self._i_open = self.clock", 0),
+    ("middle: the clock does not step back", MIDDLE,
+     "self.clock = ex + states + self._i_extra",
+     "self.clock = max(self.clock, ex + states + self._i_extra)", 0),
+    ("middle: a fetch pays its first state", MIDDLE,
+     "                self.clock -= 1  # its first", "                pass  # its first", 0),
+    ("middle: a moved PC keeps the carried values", MIDDLE,
+     "            self._p_lu_slot = 0\n        if start", "            pass\n        if start", 0),
+    ("middle: an exception keeps them", MIDDLE,
+     "external)\n        self._p_lu_slot = 0", "external)", 0),
+    ("middle: a refetch keeps them", PIPE,
+     "        self._p_lu_dest = 0\n        self._p_lu_slot = -1\n        self._fl0",
+     "        self._p_lu_dest = 0\n        self._fl0", 0),
+    ("middle: a state does not name its level", CPU, "            timing=self.timing,\n", "", 0),
+    ("middle: another level's state is taken", CPU,
+     'if state.pipeline and state.timing not in ("", self.timing):', "if False:", 0),
 ]  # fmt: skip
 
 
@@ -143,7 +188,7 @@ def run(package: Path) -> int | None:
     env = {**os.environ, "PYTHONPATH": str(package.parent), "PYTHONDONTWRITEBYTECODE": "1"}
     path = f"pythonpath={package.parent} tests ."
     command = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-o", path]
-    command += ["tests/test_read_cycles.py", "tests/test_state.py"]
+    command += TESTS
     try:
         return subprocess.run(
             command, cwd=ROOT, env=env, timeout=SECONDS, capture_output=True, check=False

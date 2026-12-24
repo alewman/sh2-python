@@ -26,7 +26,8 @@ chip's modules: the cache, the bus state controller (ordinary and synchronous-DR
 refresh, the one-level write buffer), the interrupt controller, the DMA controller, the divider,
 the free-running timer (output pin and input capture), the watchdog, the serial port, sleep and
 standby. Time is counted in clock states by a model of the five-stage pipeline Hitachi's manual
-draws, or at a coarser level (`timing="instruction"`). Also: a debugger, traces, save states.
+draws, or at one of two coarser levels (`timing="instruction"`, and `"middle"`, which adds the stalls
+one instruction leaves the next: [docs/middle-level.md](docs/middle-level.md)). Also: a debugger, traces, save states.
 
 **Not here.** On-chip module registers cost 1 state an access; Sega's 32X Technical Bulletin #32
 gives minimums of 3 (bus, DMA, divider, break controller), 4 (interrupt, cache and standby

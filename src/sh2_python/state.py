@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 #: Raised when what a :class:`ChipState` holds changes: ``internal``'s integers have no names,
 #: so a state of another layout cannot be read. 1 stands for every state from before the
 #: number (until 2026-12-23); 2 has the watchdog's two read latches; 3 the
-#: bus controller's last read, for the idle cycles.
-STATE_VERSION = 3
+#: bus controller's last read, for the idle cycles; 4 the timing level by name.
+STATE_VERSION = 4
 
 
 def _require_u32(name: str, value: object) -> None:
@@ -42,6 +42,11 @@ class ChipState:
     ``version`` is the layout (``STATE_VERSION``); ``restore_state`` refuses any other
     before it writes anything.
 
+    ``timing`` is the level the chip ran at (``"pipeline"``, ``"middle"``,
+    ``"instruction"``): ``pipeline`` means something else at each, so ``restore_state``
+    refuses a state with one from another level. Empty (a state built by hand) claims
+    nothing.
+
     Rung 1's corpus uses ``r``, ``sr``, ``gbr``, ``vbr``, ``mach``, ``macl``, ``pr``
     and ``pc`` (validation/rung1).
     """
@@ -65,6 +70,7 @@ class ChipState:
     dma_address_error: bool = False
     internal: dict[str, tuple[int, ...]] = field(default_factory=dict)
     version: int = STATE_VERSION
+    timing: str = ""
 
     def __post_init__(self) -> None:
         if len(self.r) != 16:

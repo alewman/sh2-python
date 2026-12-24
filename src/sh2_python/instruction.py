@@ -53,8 +53,7 @@ chip's constructor binds :meth:`_step_instruction`, :meth:`_ma_next_instruction`
 :meth:`_exception_instruction` over ``step``, ``_ma_next`` and ``_exception`` on the instance
 when ``timing="instruction"``; with the default the pipeline level's methods run untouched.
 The fetched longword is kept as the pipeline keeps it (``_fl0``/``_fv0``), so a state saved at
-one level holds the same fields (a state does not move between levels: ``ChipState`` says
-nothing of the level).
+one level holds the same fields (a state does not move between levels: ``ChipState.timing``).
 """
 
 from sh2_python._core import VECTOR_ADDRESS_ERROR, VECTOR_DMA_ADDRESS_ERROR, VECTOR_SLOT_ILLEGAL

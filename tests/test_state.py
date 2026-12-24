@@ -466,7 +466,7 @@ def test_a_state_of_another_layout_is_refused_before_anything_is_written(age):
     old = _unversioned(old) if age == "no number" else dataclasses.replace(old, version=1)
     fresh = _new(True, "32x", True)
     before = fresh.chip.capture_state()
-    with pytest.raises(ValueError, match="layout 1, this core reads 3"):
+    with pytest.raises(ValueError, match="layout 1, this core reads 4"):
         fresh.chip.restore_state(old)
     assert fresh.chip.capture_state() == before != saved
 

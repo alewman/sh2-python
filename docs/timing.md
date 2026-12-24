@@ -264,8 +264,10 @@ run the pipeline. The pipeline level stays the specification of the chip's timin
 - **`sdram_refresh=False`** (a second constructor option, same date): the BSC makes no
   refresh request (RTCNT, CMF and CMI still count), so no refresh cycle holds the bus and
   none closes the banks. A board's profile choice, not hardware.
-- A save state does not move between levels: `ChipState` does not record the level, and a
+- A save state does not move between levels: `ChipState.timing` names its level, and a
   pipeline-level state's in-flight slots mean nothing to the instruction level.
+- **The middle level** (2026-12-24, `middle.py`) lies between the two: this level, and the load-use,
+  fetch and multiplier stalls that one instruction leaves the next. [middle-level.md](middle-level.md).
 
 ## Exceptions (PM 7.7.7, HM 5.5)
 

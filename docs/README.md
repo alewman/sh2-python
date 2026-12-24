@@ -9,6 +9,8 @@ Read in this order.
 | [interface.md](interface.md) | The bus functions, the pins in and out, the timer's input capture pin, the fetch filter, save states (moved from the README on 2026-12-22) |
 | [timing.md](timing.md) | The state tables; IF/MA contention, load-use, the multiplier, branches, exceptions; cache, divider, external bus and DMA costs; the hardware measurements that exist and how they compare |
 | [read-cycles.md](read-cycles.md) | The state a read costs outside the cache, a fill's search, the idle cycles after a read: the manual's text, what was expected before the code and what came out; the plan for the timer's read |
+| [middle-level.md](middle-level.md) | The timing level between the instruction level and the pipeline: what it carries, what it cannot, discs and cost |
+| [not-kept.md](not-kept.md) | What was built, measured and left out, with the numbers |
 | [undocumented-behavior.md](undocumented-behavior.md) | Items U1-U26 (delay-slot PC, not-taken `BT/S`, the "2.5 cut" interrupt bug, purge ordering, overrun fetches, DIVU overflow, ...), contradictions C1-C22 between sources |
 | [validation.md](validation.md) | Every oracle by tier with its pin, what it can decide, what ran here; what could not be found; the rung plan |
 | [status.md](status.md) | Every check as a row with its command, count, commit and date; what has not been rerun; who follows which commit; what is owed |

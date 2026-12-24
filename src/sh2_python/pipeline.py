@@ -278,6 +278,7 @@ class PipelineMixin:
         self._p_start = self.clock
         self._p_fetch_line = -1
         self._p_lu_dest = 0
+        self._p_lu_slot = -1
         self._fl0 = self._fl1 = -1
         target = self.delay_target
         self._p_pc = self.pc

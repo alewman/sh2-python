@@ -44,5 +44,6 @@ would stay for the rest of the outer one.
   `ChipState.internal` holds the FTI level and the captures in flight.
   `ChipState.version` numbers the layout: `restore_state()` refuses any other with a
   `ValueError` and leaves the chip as it was (2 since 2026-12-23, when the watchdog's two read
-  latches joined; 3 since 2026-12-24, with the bus controller's last read; states from before carry no number and are refused too).
+  latches joined; 3 since 2026-12-24, with the bus controller's last read; 4 the same day, with the timing level's name:
+  a state with something in flight goes back only to its own level; states from before carry no number and are refused too).
 
