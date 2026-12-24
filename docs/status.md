@@ -27,6 +27,10 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 | Lint | `python -m ruff check .` (ruff 0.16.8) | clean | `19249d5` | 2026-12-22 |
 | The whole slow suite (rung 1, rung 2's four MAME replays, rung 4), PyPy | `python -m pytest -m slow` | 6 passed, 26 minutes on a loaded shared machine | `d4afab5` | 2026-12-07, recorded in validation.md, "What ran, the fetch filter" |
 | Rung 2: four 32X games against MAME 0.285 traces, 129 M instructions | `validation/rung2/replay.py` (or the slow suite with traces in `tests/mame_traces`) | 4 of 4 register-exact; 58 events attributed to MAME | first run 2026-10-23; last recorded with the slow suite above | 2026-12-07 |
+| Quick suite after the review of 2026-12-23, references fetched, CPython 3.14 and PyPy 3.11 | `python -m pytest` | 1,307 passed, 6 deselected, on each | `f1e95a1` | 2026-12-23 |
+| The whole slow suite (rung 1, rung 2's four MAME replays, rung 4), PyPy | `python -m pytest -m slow` | 6 passed, 45 minutes on a loaded shared machine | `f1e95a1` | 2026-12-23 |
+| Quick suite with the serial port's flag rule, no references fetched, CPython and PyPy | `python -m pytest` | 1,307 passed, 1 skipped, 3 deselected, on each; the slow suite not rerun | the commit before this row | 2026-12-23 |
+| Lint | `python -m ruff check .` | clean | the same | 2026-12-23 |
 | Rung 3: the programming manual's 80 pipeline figures | in the quick suite (`tests/test_pipeline.py`) | 80 of 80 reproduced, some as ruled (validation.md has the table) | in the quick suite's runs above | 2026-12-22 |
 | The instruction level (called rung 3i) | in the quick suite (`tests/test_instruction.py`) | 156 tests | in the quick suite's runs above | 2026-12-22 |
 | Faults put in on purpose: the fetch filter's one new line | by hand, then `tests/test_fetch_filter.py` | 2 of 2 caught (8 and 3 of 15 tests fail) | `d4afab5` | 2026-12-07 |
@@ -38,18 +42,12 @@ on CPython and 20 s on PyPy, rung 1 in full 4 s and rung 4 in full 13 s on PyPy.
 
 ## What has not been rerun, and what that leaves open
 
-- **Rung 2 (the MAME replays) since 2026-12-07.** Between `d4afab5` and `19249d5`,
-  `git diff --stat d4afab5 19249d5 -- src tests` shows twelve source files changed (_core.py,
-  _system.py, bsc.py, cache.py, cpu.py, divu.py, dmac.py, frt.py, instruction.py, power.py,
-  sci.py, wdt.py). The
-  changes are listed below. This repository holds no record that the replays were run after
-  them. The replay compares registers and written bytes and substitutes MAME's values for
-  time-dependent registers, so a changed bus wait count alone would not show; a changed DIVU or
-  DMAC result would. Not rerun on 2026-12-22 (it takes about half an hour and the machine was
-  shared). sh2-rust replayed the same four traces in full on 2026-12-23 with its transcription
-  of `19249d5`: 129 M instructions, no unexplained difference (its docs/status.md). That covers
-  the changes up to 2026-12-19 in the Rust code; the changes of 2026-12-23 (below) are covered
-  by no replay, in either language.
+- **Rung 2 (the MAME replays), closed on 2026-12-23.** It had not been rerun from `d4afab5`
+  (2026-12-07) on, over changes to twelve source files; the four replays passed at `f1e95a1`
+  (the table above). The replay compares registers and written bytes and substitutes MAME's
+  values for time-dependent registers, so a changed bus wait count alone would not show. sh2-rust
+  replayed the same four traces in full the same day with its transcription of `19249d5`: 129 M
+  instructions, no unexplained difference (its docs/status.md).
 - **Speed.** The figures in validation.md ("Speed") are of 2026-10-23 and were not remeasured.
 - **Rung 5 as a rung.** Not run. Parts of it have been done piecemeal since: the module rules
   below were each compared with two closed-box emulators.
@@ -90,8 +88,10 @@ Mednafen 1.32.1; what was written and read is in U16). Provisional.
 `953ba14`'s message says five new cases failed before it; two did, and `a982f5d` replaced the
 others. The watchdog's part of a save state (`internal()`) holds three values now, the clock and
 the two read latches; it held the clock alone. Left open from the same review: a state taken
-after the host has moved PC does not carry that fact (up to one step's timing after a restore);
-and the serial port's SSR has the same read latch that the fourth row changed elsewhere.
+after the host has moved PC does not carry that fact (up to one step's timing after a restore).
+The serial port's SSR had the read latch that the fourth row changed elsewhere; it follows the
+same rule since (DOC: 13.2.7; no emulator asked). A DMAC write of TDR does not clear TDRE here,
+as that section says it does: open.
 
 ## Upstream and downstream
 
@@ -114,7 +114,6 @@ its decision numbers were renumbered. `docs-2026-12-22` is this documentation pa
 
 ## Owed
 
-- A rerun of rung 2 at the current commit, recorded here.
 - Rung 5 as a rung of its own: the modules against the hardware manual, item by item, with the
   closed-box comparisons gathered from the machines' repositories into this one's record.
 - The external clock pin FTCI, bus arbitration between two chips, standby ending only by NMI or
