@@ -88,13 +88,16 @@ Each test is named with where its expected answers came from. The numbers are it
 | 4: cache purge order and loop timings | measurements on one real CPS-3 board and a photograph of a benchmark on a real 32X, both published by others | the 8 purge values exactly; 67 of 68 loops that stay inside the CPU within the board's own spread; 11 states a benchmark iteration | other boards; anything that crosses the CPS-3's bus |
 | unit tests of the modules | the hardware manual; for some rules, two other emulators agreeing | the code does what the manual or the agreement says | that either is the chip |
 
-Results at commit `19249d5`, run on 2026-12-22: the quick suite (1,287 tests; rungs 0 and 3 and a
-sample of 1 and 4) passes on CPython 3.14 and PyPy 3.11, and so do rungs 1 and 4 in full. Before
-the references are fetched it is 1,286 and one skipped. Rung 2 was last recorded at `d4afab5` on
-2026-12-07; the divider, the DMA controller, the watchdog, standby and one bus reset value have
-changed since, and this repository records no rerun. Two checks were shown able to fail (rung 4
-with a pipeline rule taken out; the fetch filter with two faults put in on purpose); no wider
-campaign of such faults has been run. [docs/status.md](docs/status.md) has every row.
+Results for the code of commit `c34d20e`, run on 2026-12-23: the quick suite (1,313 tests; rungs 0
+and 3 and a sample of 1 and 4) passes on CPython 3.14, and rungs 1 and 4 in full pass on PyPy
+3.11. Before the references are fetched the quick suite is 1,312 passed and one skipped, on
+CPython and PyPy. Rung 2 was last run here at `d4afab5` on 2026-12-07; the divider, the DMA
+controller, the timers, standby and one bus reset value have changed since. sh2-rust replayed the
+same four traces on 2026-12-23 with its transcription of `19249d5`, which has the changes up to
+2026-12-19; those of 2026-12-23 (the watchdog, the timer, the flags, the NMI's stop of the DMA
+controller) have no replay yet. Three checks were shown able to fail (rung 4 with a pipeline rule
+taken out; the fetch filter and standby with two faults each put in on purpose); no wider campaign
+of such faults has been run. [docs/status.md](docs/status.md) has every row.
 
 ```console
 python -m pytest                       # the quick suite, about 15 s
@@ -120,8 +123,8 @@ This is one of a family of emulators that keeps three versions of each part. The
 every bus cycle; the fast one (sh2-rust-fast) makes that faster without changing a cycle; a turbo
 one (sh2-rust-turbo) may reorder work but must keep everything a game or player can observe. A
 bug found in a Rust version is reported here, fixed here, and carried down by merges. Three
-machines depend on this chip at a fixed commit: saturn-python at `19249d5`, sega32x-python at
-`17e33cd`, cps3-python at `d4afab5` (their manifests, 2026-12-22). sh2-rust follows `19249d5`.
+machines depend on this chip at a fixed commit: saturn-python at `c34d20e`, sega32x-python at
+`17e33cd`, cps3-python at `d4afab5` (their manifests, 2026-12-23). sh2-rust follows `19249d5`.
 Of the repositories named here, only sh2-rust is public.
 
 ## More to read

@@ -2,9 +2,10 @@
 # Status
 
 What was run, with its count, commit and date; what has not been rerun; what is waiting to
-travel; what is owed. Written 2026-12-22 for commit `19249d5`. Where a number was not rerun on
-that date, the row says where it was recorded. [validation.md](validation.md) has the long form
-of every row ("What ran" sections) and says what each source can decide.
+travel; what is owed. Written 2026-12-22 for commit `19249d5`; the first rows below, and what they
+change further down, are of 2026-12-23 for `c34d20e`. Where a number was not rerun on those dates,
+the row says where it was recorded. [validation.md](validation.md) has the long form of every row
+("What ran" sections) and says what each source can decide.
 
 The checks are called rungs. Rungs 0 to 4 are this repository's; rung 5 (the modules against the
 hardware manual and closed-box emulators) was planned as a rung of its own and has not been run
@@ -14,6 +15,9 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 
 | Check | Command | Count | Commit | Date |
 | --- | --- | --- | --- | --- |
+| Quick suite, CPython 3.14.4 | `python -m pytest` | 1,313 passed, 3 deselected (the slow ones; rung 2's need traces) | the code of `c34d20e` | 2026-12-23 |
+| The same without the references, CPython 3.14.4 and PyPy 3.11.15 (7.3.23) | `python -m pytest` | 1,312 passed, 1 skipped (32xspd's program), 3 deselected, on each | the code of `c34d20e` | 2026-12-23 |
+| Rungs 1 and 4 in full, PyPy | `python -m pytest -m slow tests/test_rung1.py`, then `tests/test_rung4.py` | 1 passed, 1 passed | the code of `c34d20e` | 2026-12-23 |
 | Quick suite, CPython 3.14.4 | `python -m pytest` | 1,287 passed, 6 deselected (the slow ones) | `19249d5` | 2026-12-22 |
 | Quick suite, PyPy 3.11.15 (7.3.23) | `python -m pytest` | 1,287 passed, 6 deselected | `19249d5` | 2026-12-22 |
 | Quick suite before `scripts/fetch_references.py` has run, CPython 3.14.4 | `python -m pytest` | 1,286 passed, 1 skipped (32xspd's program is not there), 3 deselected | `19249d5` | 2026-12-22 |
@@ -42,21 +46,21 @@ on CPython and 20 s on PyPy, rung 1 in full 4 s and rung 4 in full 13 s on PyPy.
   them. The replay compares registers and written bytes and substitutes MAME's values for
   time-dependent registers, so a changed bus wait count alone would not show; a changed DIVU or
   DMAC result would. Not rerun on 2026-12-22 (it takes about half an hour and the machine was
-  shared). sh2-rust replays the same four traces with the transcribed code, but its record
-  does not close the gap either: its last full replay is at this repository's `1e10645`
-  (2026-12-04), and its five later gates say "rung 2 skipped (no MAME traces on this PC)" (its
-  docs/status.md). So no recorded run of the four game traces covers the December changes, in
-  either language.
+  shared). sh2-rust replayed the same four traces in full on 2026-12-23 with its transcription
+  of `19249d5`: 129 M instructions, no unexplained difference (its docs/status.md). That covers
+  the changes up to 2026-12-19 in the Rust code; the changes of 2026-12-23 (below) are covered
+  by no replay, in either language.
 - **Speed.** The figures in validation.md ("Speed") are of 2026-10-23 and were not remeasured.
 - **Rung 5 as a rung.** Not run. Parts of it have been done piecemeal since: the module rules
-  below were each compared with two closed-box emulators through saturn-python's scripts.
+  below were each compared with two closed-box emulators.
 
 ## Changes since the last full record (2026-12-07 to 2026-12-19)
 
 Each has a test in the quick suite that fails on the rule before it. The emulators named were
-run as closed boxes by saturn-python's `validation/` scripts; their results are OBSERVED, which
-is agreement between emulators, not a measurement of the chip. Each is marked provisional in
-[undocumented-behavior.md](undocumented-behavior.md).
+run as closed boxes; their results are OBSERVED, which is agreement between emulators, not a
+measurement of the chip. Each is marked provisional in
+[undocumented-behavior.md](undocumented-behavior.md), which says before U1 how the comparisons
+were made (the programs are in the Saturn board's repository, which is not public).
 
 | Commit | Date | Change | Evidence, as tagged in the code |
 | --- | --- | --- | --- |
@@ -72,7 +76,7 @@ is agreement between emulators, not a measurement of the chip. Each is marked pr
 
 An independent review read the on-chip modules against the hardware manual. Each finding was
 checked in the manual again, then run on two closed-box emulators (OBSERVED: Ymir 0.4.3 and
-Mednafen 1.32.1, through saturn-python's `validation/sh2_onchip.py`). Provisional, U16.
+Mednafen 1.32.1; what was written and read is in U16). Provisional.
 
 | Commit | Change | Evidence, as tagged in the code |
 | --- | --- | --- |
@@ -96,9 +100,9 @@ Nothing is upstream of this repository: behaviour is defined here.
 | Who | Follows commit | Read from | Waiting to travel |
 | --- | --- | --- | --- |
 | sh2-rust (the Rust transcription) | `19249d5` | its README and docs/status.md, 2026-12-22 | the fetch filter (request S2, built here in `d4afab5`) has no counterpart in its `src/`; the review's changes of 2026-12-23 |
-| saturn-python | `19249d5` | its `pyproject.toml`, 2026-12-22 | the review's changes of 2026-12-23 |
-| sega32x-python | `17e33cd` (2026-11-30) | its `pyproject.toml`, 2026-12-22 | everything since: the timer's input capture, the fetch filter, and the seven changes above |
-| cps3-python | `d4afab5` (2026-12-07) | its `pyproject.toml`, 2026-12-22 | the seven changes above |
+| saturn-python | `c34d20e` | its `pyproject.toml`, 2026-12-23 | nothing |
+| sega32x-python | `17e33cd` (2026-11-30) | its `pyproject.toml`, 2026-12-22 | everything since: the timer's input capture, the fetch filter, the seven changes above and the review's of 2026-12-23 |
+| cps3-python | `d4afab5` (2026-12-07) | its `pyproject.toml`, 2026-12-22 | the seven changes above and the review's of 2026-12-23 |
 
 ## Branches
 

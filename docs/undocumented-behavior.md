@@ -7,6 +7,14 @@ sources contradict each other. Each says what is known, from which tier, and
 what the build should do; "open" means nothing above emulator tier settles it.
 Source names as in [start-here.md](start-here.md).
 
+**How the comparisons with Ymir and Mednafen were made.** Where an item says OBSERVED on
+these two Saturn emulators, a small SH-2 program written for the item ran on the master
+SH-2 in both, each run as a closed box. The program made the accesses the item names and
+kept what each read gave; the kept words were then compared between the two emulators and
+with this core. The programs and their recorded words belong to the family's Saturn board,
+whose repository is not public, so each item says what was written and read, for a reader
+to repeat it. Two emulators agreeing is not a measurement of the chip.
+
 ## U1 — PC-relative addressing in a delay slot
 
 PM 6.x (`MOV.W/MOV.L @(disp,PC)`, `MOVA`) and SWM: "If this instruction is
@@ -191,12 +199,12 @@ subtract the divisor when the last result had the divisor's sign (the first
 step: when DVDNTH has it; 0 counts as positive), add it otherwise; the
 quotient bit is 1 when the result has the divisor's sign; the remainder shifts
 left taking DVDNTL's top bit and DVDNTL shifts left taking the quotient bit
-(`divu.py` `early_state`). Ymir 0.4.1 and Mednafen 1.32.1 (closed boxes) agree
-on every value of saturn-python's `validation/divu_access.py` page `overflow`
-(11 overflowing divisions, OVFIE clear and set; DVDNTH and DVDNTL), and the
-rule gives all of them (tests/test_modules.py `OVERFLOW_EARLY_STATES`). They
-also give DVDNTH H'FFFFFFFE after 1:0 ÷ 1, which YabauseUT's "DIV operations"
-checks. Two emulators agreeing is not hardware: a hardware capture (a 32X or
+(`divu.py` `early_state`). Twelve divisions that the manual calls overflows
+were run on Ymir 0.4.1 and Mednafen 1.32.1 (closed boxes), each with OVFIE clear
+and set, and DVDNTH and DVDNTL read after each. The two agree on every value; the
+rule gives all those of eleven of the twelve (tests/test_modules.py
+`OVERFLOW_EARLY_STATES`; the twelfth is the split below). They also give DVDNTH
+H'FFFFFFFE after 1:0 ÷ 1, which YabauseUT's "DIV operations" checks. Two emulators agreeing is not hardware: a hardware capture (a 32X or
 Saturn program reading DVDNTH after an overflow) would settle it.
 
 From 2026-11-19 to 2026-12-19 the build was a HYPOTHESIS: the first three
@@ -246,8 +254,8 @@ plus mirrors" (`sh7604.cpp`). **Build**: longword semantics; undefined word
 access returns the longword's matching half and records it as a choice.
 
 **H'FFFFFF18-3F** (2026-12-19, **OBSERVED**, provisional; Saturn decision
-7-37). HM 10.1.3 marks them "—". On Ymir 0.4.1 and Mednafen 1.32.1 (saturn-
-python `validation/divu_access.py` page `access`): H'FFFFFF20-3F repeat
+7-37). HM 10.1.3 marks them "—". On Ymir 0.4.1 and Mednafen 1.32.1 (each word
+read after divisions and after writes to it): H'FFFFFF20-3F repeat
 H'FFFFFF00-1F; H'FFFFFF18 and H'FFFFFF1C are words of their own that every
 division's end writes (the remainder and the quotient, as DVDNTH and DVDNTL),
 and a write there stores without starting a division. **Build**: so. YabauseUT's
@@ -297,12 +305,14 @@ tests/test_state.py).
   RSTE and RSTS, H'A5 with H'00 to clear WOVF); they read at FE80, FE81 and FE83
   (HM 12.2.4, figure 12.3, appendix B note). Until 2026-12-23 the code had RSTCSR's
   two keys swapped, against this note; OBSERVED as the manual says on Ymir 0.4.3 and
-  Mednafen 1.32.1 (saturn-python `validation/sh2_onchip.py`, page `wdt`).
+  Mednafen 1.32.1 (from 1Fh, FE83 reads 7Fh after H'5A60, 7Fh after H'A500, 1Fh after
+  H'5A00 and 1Fh after H'A560).
 - WDT: WTCNT and TME. HM 12.2.1: WTCNT is initialized "when the TME bit is cleared to
   0"; 12.2.2: with TME = 0 "WTCNT is initialized to H'00 and count-up stops". **Build**
   (2026-12-23): a WTCSR write with TME = 0 clears WTCNT (DOC), and a WTCNT write while
   TME = 0 does not stay. The manual does not say the second outright; OBSERVED on both
-  Ymir 0.4.3 and Mednafen 1.32.1 (saturn-python `validation/sh2_onchip.py`, page `wdt`);
+  Ymir 0.4.3 and Mednafen 1.32.1 (WTCNT written with TME = 0 reads 0, and 0 again once
+  TME is set; 42h written with TME = 1 stays over a WTCSR write that keeps TME = 1);
   HYPOTHESIS for the chip. Until then the count was kept over a stop, so an interval
   timer started again had a short first interval, and a write held.
 - Byte-only modules at $FFFFFE00–$FFFFFEFF, 16/32-bit at $FFFFFF00–
@@ -310,30 +320,31 @@ tests/test_state.py).
 - WDT: a WTCSR write with TME = 0 clears OVF whatever bit 7 is written as, so an
   ITI handler that stops the timer with A582h (VR Golf '97's) is not entered again.
   HM 12.2.2 gives only "read 1, then write 0". **Build** (2026-12-18): OBSERVED on
-  Ymir 0.4.1 and Mednafen 1.32.1 with saturn-python's `validation/wdt_iti.py`
-  (A582h: one entry, WTCSR 1Ah after; A5A2h or no write: ITI again at each RTE);
-  HYPOTHESIS for the chip.
+  Ymir 0.4.1 and Mednafen 1.32.1, counting an ITI handler's entries (one that writes
+  A582h: one entry, WTCSR 1Ah after; one that writes A5A2h or nothing: ITI again at
+  each RTE); HYPOTHESIS for the chip.
 - WDT: an overflow in watchdog mode with RSTE = 0 resets WTCNT and WTCSR (HM 12.2.3,
   12.4.5). **Build** (2026-12-23): WTCSR H'18, WTCNT 0, so one WDTOVF and the timer
-  stops; it ran on until then. A split (saturn-python `validation/sh2_onchip.py`, page
-  `wdt-overflow`): Mednafen 1.32.1 does so, Ymir 0.4.3 counts on; the manual taken. With
+  stops; it ran on until then. A split (WTCSR, WTCNT and RSTCSR read after such an
+  overflow): Mednafen 1.32.1 does so, Ymir 0.4.3 counts on; the manual taken. With
   RSTE = 1 the chip's own reset is still not modelled (reported by `on_wdtovf`).
 - "Read 1, then write 0" flags (FTCSR's ICF, OCFA, OCFB, OVF; CHCR.TE; DMAOR's AE and
   NMIF; WTCSR.OVF; RSTCSR.WOVF; HM 9.2.4, 9.2.7, 11.2.4, 12.2.2, 12.2.3). **Build**
   (2026-12-23): 0 clears a flag only if it was read as 1 since it was last set. Until
   then the FRT and the DMAC kept the read for ever, so a second flag cleared unread,
-  and the WDT asked for no read. OBSERVED (saturn-python `validation/sh2_onchip.py`,
-  page `flags`): Ymir 0.4.3 and Mednafen 1.32.1 both keep an unread OCFA and OVF;
-  for TE they split (Mednafen keeps it, as the manual says; Ymir clears it unread).
+  and the WDT asked for no read. OBSERVED (0 written to OCFA, TE and OVF without a read
+  since each was set, then again after one): Ymir 0.4.3 and Mednafen 1.32.1 both keep an
+  unread OCFA and OVF; for TE they split (Mednafen keeps it, as the manual says; Ymir
+  clears it unread).
   HYPOTHESIS: a flag set again while it is still 1 and already read keeps the read.
 - DMAOR.NMIF and an NMI. HM 9.2.7: "When the NMI interrupt is input while the DMAC is not
   operating, the NMIF bit is set to 1"; no channel transfers while it is 1. **Build**
   (2026-12-23; never set until then): the edge sets it, before the transfers of the step
-  boundary that sees it. A split (saturn-python `validation/sh2_onchip.py`, page `nmi`,
-  the DMAC idle): Mednafen 1.32.1 sets it and holds a later transfer, Ymir 0.4.3 leaves it
+  boundary that sees it. A split (an NMI with the DMAC idle, DMAOR read, then a transfer
+  started): Mednafen 1.32.1 sets it and holds a later transfer, Ymir 0.4.3 leaves it
   0; the manual taken. The edge that ends standby leaves it 0 (HYPOTHESIS: table 14.3
   holds DMAOR initialized there; OBSERVED DMAOR 0 after the Saturn's clock change on both,
-  `validation/standby_frt.py`).
+  U18).
 - H'FFFFFE82 has no register to read (RSTCSR reads at FE83). **Build**
   (HYPOTHESIS, own choice since the 2026-11-19 rewrite): reads 0.
 - CCR (H'FFFFFE92) and a word access: HM table 4.6 allows word access to
@@ -341,10 +352,10 @@ tests/test_state.py).
   **Build** (2026-12-19, provisional; Saturn decision 7-44): a word read at FE92
   gives CCR in both bytes, a byte read at FE93 gives CCR, a word write at FE92
   writes its lower byte to CCR (the upper byte nowhere: CP there purges nothing),
-  a byte write at FE93 writes nothing. OBSERVED (saturn-python
-  `validation/ccr_word.py`): Ymir 0.4.3 (with and without its cache emulation) and
-  Mednafen 1.32.1 agree on every word (4141h for CCR 41h; 1001h written leaves the
-  line and CCR 01h; 0100h gives 00h; the sequence below purges). Until 2026-12-19 a
+  a byte write at FE93 writes nothing. OBSERVED (CCR read as a byte and as a word after
+  each of these writes, and a cached line read again to see a purge): Ymir 0.4.3 (with
+  and without its cache emulation) and Mednafen 1.32.1 agree on every
+  word (4141h for CCR 41h; 1001h written leaves the line and CCR 01h; 0100h gives 00h; the sequence below purges). Until 2026-12-19 a
   word was two byte accesses, high byte first, so the Saturn games *Lunacy* and
   *Torico* purged with `MOV.W @Rn,R0; OR #10h,R0; MOV.W R0,@Rn` to no effect and
   their slave sorted from stale lines. HYPOTHESIS for the chip; the other byte
@@ -354,7 +365,8 @@ tests/test_state.py).
 - FRT's 16-bit registers are read and written a byte at a time through an
   8-bit TEMP register, upper byte first (HM 11.3), but for reads of OCRA and OCRB,
   which do not go through TEMP (HM 11.3; built 2026-12-23, OBSERVED alike on Ymir 0.4.3
-  and Mednafen 1.32.1, saturn-python `validation/sh2_onchip.py`, page `frt`).
+  and Mednafen 1.32.1: OCRA's bytes, read in between FRC's two, are its own and leave
+  FRC's low byte in TEMP).
 - **Build**: HM; unknowns recorded as choices.
 
 ## U17 — FTOA/FTOB and the 32X's IRL0
@@ -379,7 +391,7 @@ kept) are built since 2026-12-19 (Saturn decision 7-43, provisional): before, st
 was sleep and kept them. *Battle Stations* reaches the Saturn boot ROM's clock change
 routine with the master's FRT input capture flag set; the routine enters standby, leaves
 on the SMPC's NMI and then sets TIER.ICIE, so the kept flag was taken for ever.
-OBSERVED (saturn-python `validation/standby_frt.py`, a program calling the routine):
+OBSERVED (a program that sets these registers, calls the routine and reads them again):
 Ymir 0.4.3 and Mednafen 1.32.1 both read TCR, TOCR, CHCR0 and DMAOR at their initial
 values after it, DRCR0 and SAR0 kept, and ICF clear (Ymir reads FTCSR 0Eh, the compare
 and overflow flags set again by the counter after the restart; Mednafen 00h). Not built:
@@ -500,10 +512,10 @@ TCR" a transfer and tests "TCR = 0?" after each, a "16-byte transfer in progress
 on only while TCR is not 0. **Build** (2026-12-19, provisional; Saturn decision 7-42):
 each long word written of a unit takes 1 off TCR and steps DAR by 4 (DM), SAR steps 16
 when the unit is read, and the transfer ends when TCR reaches 0, the rest of the unit
-unwritten; TE as before. OBSERVED (saturn-python `validation/dmac_tcr16.py`, cycle-steal
-with counts 1-3, 5-7, 9, 10 and burst with 3 and 6): Ymir 0.4.3 and Mednafen 1.32.1 both
-end with TCR 0, TE set and SAR past the last unit read; Mednafen writes the count's long
-words (DAR + 4 each), Ymir writes the whole last unit (DAR + 16): a split, the figure and
+unwritten; TE as before. OBSERVED (CHCR, TCR, SAR, DAR and the long words written, read
+after cycle-steal transfers with counts 1-3, 5-7, 9, 10 and burst with 3 and 6): Ymir
+0.4.3 and Mednafen 1.32.1 both end with TCR 0, TE set and SAR past the last unit
+read; Mednafen writes the count's long words (DAR + 4 each), Ymir writes the whole last unit (DAR + 16): a split, the figure and
 Mednafen taken. Until 2026-12-19 TCR took 4 a unit and was tested at the unit's end, so
 such a count stepped over 0 and ran on for 2^24 units (*Blazing Heroes* clears a table
 with TCR 49Eh and wiped all of the Saturn's work RAM-H). DM = 10 (decrement) with a

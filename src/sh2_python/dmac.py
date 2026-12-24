@@ -240,7 +240,7 @@ class DMAC(LongwordModule):
                 # and tests "TCR = 0?" after each transfer, a 16-byte transfer in
                 # progress running on only while TCR is not 0. OBSERVED: Ymir 0.4.3 and
                 # Mednafen 1.32.1 both end such a count with TCR 0, TE set and SAR past
-                # the last unit read (saturn-python validation/dmac_tcr16.py); Mednafen
+                # the last unit read (counts 1-3, 5-7, 9 and 10 were run); Mednafen
                 # writes the count's long words only (DAR + 4 each), Ymir the whole last
                 # unit (a split; the figure and Mednafen taken). Until 2026-12-19 TCR
                 # took 4 a unit and was tested at its end, so such a count stepped over 0

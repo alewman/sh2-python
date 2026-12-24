@@ -192,12 +192,12 @@ opened for this note: it is drawn from this repository's commit messages, code c
 
 **Rows of "The core" that later commits changed.** The audit's rows describe the tree of
 2026-11-19. Since then, each from a closed-box run of two emulators (Ymir, GPL-3.0, and
-Mednafen 1.32.1, GPL-2.0, run as programs by saturn-python's `validation/` scripts, their source
-not read; OBSERVED), with the hardware manual where it speaks (DOC):
+Mednafen 1.32.1, GPL-2.0, run as programs, their source not read; OBSERVED; how, and what was
+compared, is in `docs/undocumented-behavior.md`, before U1), with the hardware manual where it speaks (DOC):
 
 | Piece | Commit, date | What its behaviour now rests on |
 | --- | --- | --- |
-| `divu.py` `early_state` (the audit's row says HYPOTHESIS, from PM 6.19 example 4) | `f3283c3`, 2026-12-18 | three non-restoring steps: OBSERVED, Ymir 0.4.1 and Mednafen 1.32.1 agreeing on saturn-python's `validation/divu_access.py`; provisional |
+| `divu.py` `early_state` (the audit's row says HYPOTHESIS, from PM 6.19 example 4) | `f3283c3`, 2026-12-18 | three non-restoring steps: OBSERVED, Ymir 0.4.1 and Mednafen 1.32.1 agreeing on DVDNTH and DVDNTL after eleven overflowing divisions (U12); provisional |
 | `divu.py` H'FFFFFF18-3F (the audit's row: MAME's BSD-3-Clause map) | `f3283c3`, 2026-12-18 | OBSERVED, the same two; provisional |
 | `wdt.py`: a WTCSR write with TME off clears OVF | `5eca310`, 2026-12-18 | OBSERVED, the same two |
 | `bsc.py`: BCR1.A0LW resets to 00 | `9b60aa5`, 2026-12-18 | HM 7.2.1 and its appendix against HM's bit diagram and table 7.2; HYPOTHESIS which the chip follows |

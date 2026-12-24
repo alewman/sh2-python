@@ -910,9 +910,10 @@ rule before it:
 | `ad6955c` | standby initializes the FRT, the SCI and the DMAC's control registers (U18) | DOC: HM 14.4.1, table 14.3; OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1; provisional | `tests/test_standby.py` |
 | `19249d5` | a word at CCR reads it in both bytes and writes its lower byte (U16) | OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1; HM is silent; provisional | `tests/test_modules.py` |
 
-The emulators were run as closed boxes by saturn-python's `validation/` scripts
-(`divu_access.py`, `dmac_tcr16.py`, `standby_frt.py`, `ccr_word.py`); their outputs are not in
-this repository. Two emulators agreeing is not hardware: for each rule, a program on a real
+The emulators were run as closed boxes, each on a small SH-2 program written for the rule; the
+programs and their outputs are in the Saturn board's repository, which is not public.
+[undocumented-behavior.md](undocumented-behavior.md) says how the comparisons were made and, item
+by item, what was written and read. Two emulators agreeing is not hardware: for each rule, a program on a real
 Saturn or 32X reading the register in question would settle it.
 
 **Gates, 2026-12-22, at `19249d5`** (a shared Linux machine, one run at a time): `pytest`

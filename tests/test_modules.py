@@ -145,8 +145,8 @@ def test_divu_overflow_requests_its_interrupt(ovfie, level, taken):
 
 
 #: (DVDNTH, DVDNTL, DVSR) -> (DVDNTH, DVDNTL with OVFIE = 1) after the overflow: the
-#: values Ymir 0.4.1 and Mednafen 1.32.1 agree on (saturn-python validation/divu_access.py,
-#: page ``overflow``, 2026-12-19; OBSERVED, U12). The 2^31 / -1 case is not here: the
+#: values Ymir 0.4.1 and Mednafen 1.32.1 both gave a program that ran these divisions
+#: (2026-12-19; OBSERVED, U12). The 2^31 / -1 case is not here: the
 #: detectors do not overflow it, HM 10.3.3 does (a recorded split).
 OVERFLOW_EARLY_STATES = [
     ((0x00000001, 0x00000000, 0x00000001), (0xFFFFFFFE, 0x00000004)),
@@ -268,7 +268,7 @@ def test_associative_purge_and_cp():
 
 
 def test_a_word_at_ccr_reads_it_twice_and_writes_its_lower_byte():
-    # U16 (OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1, saturn-python validation/ccr_word.py).
+    # U16 (OBSERVED: Ymir 0.4.3 and Mednafen 1.32.1 gave these values for these accesses).
     chip, _ = bare()
     chip._write(0xFFFFFE92, 8, 0x41)
     assert chip._read(0xFFFFFE92, 16) == 0x4141
@@ -447,8 +447,7 @@ def test_wdt_keyed_word_writes():
 
 def test_wtcnt_is_cleared_and_held_at_0_while_tme_is_0():
     """HM 12.2.1, 12.2.2: WTCNT is initialized when TME is cleared, and with TME = 0 it is
-    at H'00 (so a write then does not stay: OBSERVED alike on Ymir and Mednafen,
-    saturn-python's validation/sh2_onchip.py, page wdt, whose words these are). Until
+    at H'00 (so a write then does not stay: OBSERVED alike on Ymir and Mednafen, U16). Until
     2026-12-23 the count was kept and an interval timer started again had a short first
     interval."""
     chip, _ = bare()
@@ -483,7 +482,7 @@ def test_wdt_interval_overflow_requests_iti():
 @pytest.mark.parametrize(("stop", "ovf"), [(0xA582, 0), (0xA5A2, 0x80), (0xA502, 0)])
 def test_wdt_write_with_tme_off_clears_ovf(stop, ovf):
     """U16: A582h (TME off, OVF written as 1, WTCSR not read) clears OVF and ITI; A5A2h
-    keeps them (OBSERVED on Ymir and Mednafen, saturn-python's wdt_iti page)."""
+    keeps them (OBSERVED on Ymir and Mednafen, by counting the ITI handler's entries)."""
     chip, _ = bare()
     chip._write(0xFFFFFEE3, 8, 0x30)  # IPRA.WDTIP = 3
     chip._write(0xFFFFFEE4, 8, 0x44)  # VCRWDT.WITV
@@ -500,8 +499,8 @@ def test_wdt_write_with_tme_off_clears_ovf(stop, ovf):
 
 def test_rstcsr_write_keys():
     """HM 12.2.4, figure 12.3: H'5A writes RSTE and RSTS and leaves WOVF; H'A5 with H'00
-    clears WOVF and leaves them (OBSERVED alike on Ymir and Mednafen, saturn-python's
-    validation/sh2_onchip.py, page wdt). Fails on the keys swapped (before 2026-12-23)."""
+    clears WOVF and leaves them (OBSERVED alike on Ymir and Mednafen, U16). Fails
+    on the keys swapped (before 2026-12-23)."""
     chip, _ = bare()
     rstcsr = lambda: chip._read(0xFFFFFE83, 8)  # noqa: E731
     assert rstcsr() == 0x1F
