@@ -399,6 +399,10 @@ class PipelineMixin:
             # The fetch two instructions on, in the next instruction's ID slot.
             self._place(ex + p.stall)
             self._p_next_ex = ex + 1 + p.stall
+        elif p.kind == KIND_TRAP:
+            # PM figures 7.93, 7.97: the third instruction's IF, beside the EX. Now, not in
+            # ``_retire``: the sequence's MAs have left this slot by then.
+            self._place(ex)
         if self.pipeline_log is not None:
             self.pipeline_log.append(("issue", ex, p.name, pc))
 
@@ -477,8 +481,6 @@ class PipelineMixin:
             elif kind == KIND_SLEEP:
                 self._p_next_ex = ex + 1 + p.stall  # PM figure 7.94: no further fetch
             else:
-                if kind == KIND_TRAP:
-                    self._place(ex)  # PM figures 7.93, 7.97: the third instruction's IF
                 # PM 7.7.7: the handler's IF in the slot of the sequence's last stage.
                 self._p_fetch_pc = self.pc
                 self._place(ex + p.tail)

@@ -11,12 +11,15 @@ request R2 (HM 4.3, 9.2.7, 9.3.8).
 """
 
 import dataclasses
+import itertools
+import random
 
 import pytest
 from conftest import make
 
 from benchmarks import harness_speed
 from sh2_python import SH7604
+from sh2_python.bus import FETCH
 from sh2_python.harness import Harness
 
 BCR1, BCR2, WCR, MCR = 0xFFFFFFE0, 0xFFFFFFE4, 0xFFFFFFE8, 0xFFFFFFEC
@@ -462,3 +465,115 @@ def test_the_save_state_still_round_trips_the_cache():
     blank = Harness(harness_speed.program())
     blank.chip.restore_state(original.chip.capture_state(internal=False))
     assert blank.chip.cache.valid != original.chip.cache.valid
+
+
+# -- random programs across a save -----------------------------------------------------
+
+
+def _random_word(rng):
+    """An instruction: loads and stores mostly, with branches, multiplies, TRAPA and words
+    that are no instruction (both exception sequences that fetch past themselves)."""
+    n, m, low = rng.randrange(14) << 8, rng.randrange(14) << 4, rng.randrange(64)
+    return rng.choice(
+        (
+            0x6002 | n | m,
+            0x6000 | n | m,
+            0x6006 | n | m,
+            0x2002 | n | m,
+            0x2001 | n | m,
+            0x2006 | n | m,
+            0x401B | n,
+            0xD000 | n | low,
+            0x000F | n | m,
+            0x0007 | n | m,
+            0xA000 | low,
+            0x8900 | low,
+            0x8F00 | low,
+            0xC300 | low,
+            0xFFFF,
+            0x7004 | n,
+        )
+    )
+
+
+def _random_chip(seed):
+    """A chip on a board and a program drawn from ``seed``, and the board's log."""
+    rng = random.Random(seed)
+    words = [_random_word(rng) for _ in range(0x800)]
+    waits = [rng.choice((0, 0, 1, 3)) for _ in range(8)]
+    memory, log = {}, []
+    options = {"mode": rng.choice(("master", "master", "slave"))}
+
+    def attach(chip):
+        def read(address, width, kind):
+            log.append(("r", address, width, kind, chip.clock))
+            chip.wait += waits[address >> 4 & 7]
+            at = address & 0x1FFFFFFC
+            if at < 0x400 and not kind & FETCH:
+                value = 0x06000000 | at << 2  # the vector table: handlers in the program
+            else:
+                value = words[at >> 1 & 0x7FF] << 16 | words[(at >> 1 & 0x7FF) + 1]
+            value = memory.get(at, value) >> (32 - width - 8 * (address & 3))
+            return value & ((1 << width) - 1)
+
+        def write(address, width, value, kind):
+            log.append(("w", address, width, value, kind, chip.clock))
+            chip.wait += waits[address >> 4 & 7]
+            if width == 32 and address & 0x1FFFFFFF >= 0x07000000:
+                memory[address & 0x1FFFFFFC] = value
+
+        chip.read, chip.write = read, write
+        return chip
+
+    chip = attach(SH7604(lambda *a: 0, lambda *a: None, **options))
+    for address, value in ((BCR1, rng.choice((0, 1))), (WCR, rng.getrandbits(16)), (MCR, 0x0AB8)):
+        chip._write(address, 32, 0xA55A0000 | value)
+    chip._write(CCR, 8, rng.choice((0x00, 0x01, 0x01, 0x09)))
+    for n in range(16):
+        chip.R[n] = rng.choice((0x04000000, 0x07000000, 0x27000000)) | rng.randrange(0x400) << 2
+    chip.vbr, chip.pc = 0, 0x06000000 | rng.randrange(0x200) << 2
+    return chip, log, lambda: attach(SH7604(lambda *a: 0, lambda *a: None, **options))
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_a_random_program_goes_on_the_same_from_a_state(seed):
+    # The state's gate on programs nobody chose (a reader's fuzz, 2026-12-24, found what the
+    # chosen one cannot: a fetch of TRAPA's left in a slot that was over, which came out 64
+    # slots later in the chip that ran on and never in the one that took the state).
+    steps, cut = 300, random.Random(seed ^ 0x5A5A).randrange(1, 200)
+    runs = []
+    for save in (False, True):
+        chip, log, fresh = _random_chip(seed)
+        for n in range(steps):
+            if save and n == cut:
+                saved = chip.capture_state()
+                chip = fresh()
+                chip.restore_state(saved)
+            log.append(("s", chip.step(), chip.clock, chip.pc))
+        runs.append((log, chip.capture_state()))
+    assert runs[0] == runs[1]
+    assert sum(entry[0] != "s" for entry in runs[0][0]) > 100
+
+
+@pytest.mark.parametrize("word", [0xC320, 0xFFFF], ids=["TRAPA", "no instruction"])
+def test_a_trap_fetches_the_third_instruction_in_its_own_slot(word):
+    # PM figures 7.93 and 7.97: the third instruction's IF stands beside the first EX, before
+    # the pushes. From the pipeline's first day until 2026-12-24 it was put in that slot after
+    # the sequence had left it: missing here, and made at some later time out of nowhere.
+    log = []
+
+    def read(address, width, kind):
+        log.append(("r", address))
+        if address < 0x400:
+            return 0x2000  # every vector
+        return word << 16 | 0x0009 if address == 0x1000 else 0x00090009
+
+    chip = SH7604(read, lambda address, *rest: log.append(("w", address)))
+    chip.R[15], chip.pc = 0x4000, 0x1000
+    chip._pipeline_restart()
+    for _ in range(100):  # the trap at 4n, then the handler's NOPs
+        chip.step()
+    fetches = [entry[1] for entry in log if entry[0] == "r" and entry[1] >= 0x400]
+    assert fetches[:4] == [0x1000, 0x1004, 0x2000, 0x2004]
+    assert all(b - a == 4 for a, b in itertools.pairwise(fetches[2:]))
+    assert log.index(("r", 0x1004)) < log.index(("w", 0x3FFC))

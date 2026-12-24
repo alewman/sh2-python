@@ -40,6 +40,15 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 The 2026-12-22 runs were made on a shared Linux machine, one at a time: the quick suite takes 11 s
 on CPython and 20 s on PyPy, rung 1 in full 4 s and rung 4 in full 13 s on PyPy.
 
+## 2026-12-24: the fetch beside a trap's EX
+
+PM figures 7.93 and 7.97 draw the third instruction's IF beside the first EX of `TRAPA` and of an
+illegal instruction (a bus cycle when it stands at 4n). Until this day it was put in a slot already
+over: missing at the trap and, unless a later fetch took its place in the ring, made 64 slots
+later, out of nowhere. A chip that took up a state did not have it, so the two went on differently
+(34 of 416 random programs of a reader's at pipeline timing; none now). Every trap's timing moves by
+it; nothing measured judges the new one: DOC only. sh2-rust transcribes the old placement.
+
 ## What has not been rerun, and what that leaves open
 
 - **Rung 2 (the MAME replays), closed on 2026-12-23.** It had not been rerun from `d4afab5`
