@@ -638,6 +638,77 @@ def test_an_ssr_flag_clears_only_after_a_read_since_it_was_set():
         assert (sent[-1], chip.sci.ssr & 0x60) == (n, 0)
 
 
+def test_clearing_one_read_ssr_flag_keeps_the_other_armed():
+    """HM 13.2.7: a read arms every flag that is 1 at it; a write of 0 clears the armed
+    flags it names and leaves the other armed flags armed for a later write."""
+    chip, _ = bare()
+    sent = []
+    chip.on_txd = lambda byte, clock: sent.append(byte)
+    ssr = 0xFFFFFE04
+    chip._write(0xFFFFFE02, 8, 0x30)  # SCR: TE, RE
+    chip._write(0xFFFFFE03, 8, 0x55)  # TDR
+    chip.sci.receive(0xAA)  # RDRF: SSR = C4h (TDRE, RDRF, TEND)
+    assert chip._read(ssr, 8) == 0xC4  # arms TDRE, RDRF, TEND
+    chip._write(ssr, 8, 0x40)  # write 0 to TDRE alone, 1 to the rest: sends 55h
+    assert sent == [0x55] and chip.sci.ssr & 0x60 == 0x40  # RDRF kept; TDRE set again
+    chip._write(ssr, 8, 0)  # RDRF was read as 1 and not cleared: it clears now
+    assert chip.sci.ssr & 0x60 == 0 and chip.sci.ssr & 0x80  # TDRE set again is unarmed
+    assert sent == [0x55]
+
+
+def test_an_error_flag_needs_its_read_too():
+    """HM 13.2.7: ORER (as FER and PER) clears only after being read as 1 and then
+    written 0, as RDRF does."""
+    chip, _ = bare()
+    ssr = 0xFFFFFE04
+    chip._write(0xFFFFFE02, 8, 0x10)  # SCR: RE
+    chip.sci.receive(1)
+    chip.sci.receive(2)  # RDRF was still set: ORER set, RDR kept
+    assert chip.sci.ssr & 0x60 == 0x60 and chip.sci.rdr == 1
+    chip._write(ssr, 8, 0)  # unread: nothing clears
+    assert chip.sci.ssr & 0x60 == 0x60
+    chip._read(ssr, 8)
+    chip._write(ssr, 8, 0)
+    assert chip.sci.ssr & 0x60 == 0
+
+
+def test_a_read_of_rdr_arms_nothing():
+    """HM 13.2.7: only a read of SSR arms its flags; a read of RDR alone (or of SCR and
+    TDR beside it) arms nothing."""
+    chip, _ = bare()
+    sent = []
+    chip.on_txd = lambda byte, clock: sent.append(byte)
+    ssr, rdr = 0xFFFFFE04, 0xFFFFFE05
+    chip._write(0xFFFFFE02, 8, 0x30)  # SCR: TE, RE
+    chip._write(0xFFFFFE03, 8, 0x5A)  # TDR
+    chip.sci.receive(0xA5)  # RDRF: SSR = C4h
+    assert chip._read(rdr, 8) == 0xA5
+    assert chip._read(0xFFFFFE02, 16) >> 8 == 0x30  # SCR and TDR: arms nothing either
+    chip._write(ssr, 8, 0)
+    assert chip.sci.ssr == 0xC4 and sent == []  # TDRE and RDRF unread: kept
+
+
+def test_the_ssr_read_latch_crosses_the_save_state():
+    """HM 13.2.7: the flags' read latch is in the save state: a state saved after the
+    read, loaded into a fresh chip, lets a write of 0 clear; one saved unread does not."""
+    chip, _ = bare()
+    ssr = 0xFFFFFE04
+    chip._write(0xFFFFFE02, 8, 0x30)  # SCR: TE, RE
+    chip._write(0xFFFFFE03, 8, 0x5A)  # TDR
+    chip.sci.receive(0xA5)  # RDRF: SSR = C4h
+    unread = chip.capture_state()
+    chip._read(ssr, 8)
+    read = chip.capture_state()
+    for state, clears in ((unread, False), (read, True)):
+        other, _ = bare()
+        sent = []
+        other.on_txd = lambda byte, clock, out=sent: out.append(byte)
+        other.restore_state(state)
+        other._write(ssr, 8, 0)
+        assert other.sci.ssr == (0x84 if clears else 0xC4)  # RDRF gone and TDRE set again
+        assert (sent == [0x5A]) is clears
+
+
 def test_the_read_flags_are_in_the_save_state():
     """OVF read as 1, then saved: the loaded chip's 0 clears it, as the original's."""
     chip, _ = bare()
