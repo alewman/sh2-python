@@ -486,9 +486,12 @@ class SH7604(
         self._address_error = state.address_error
         self._nmi_pending = state.nmi_pending
         self.clock = state.clock
+        self.bsc.forget_times()
         if state.pipeline:
             self._load_pipeline_state(state.pipeline)
         else:
+            # Nothing was in flight: no buffered write, no purge behind it, no multiply.
+            self._wb_end = self._ccr_at = self._p_mm_end = 0
             self._p_slot = 0
             self._pipeline_restart()
         self._dma_address_error = state.dma_address_error

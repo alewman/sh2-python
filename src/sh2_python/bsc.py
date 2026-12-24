@@ -239,6 +239,13 @@ class BSC(LongwordModule):
         for rows in self._rows:
             rows[0] = rows[1] = -1
 
+    def forget_times(self) -> None:
+        """No bank or refresh holds the bus (a state is being loaded: its own times, if it
+        has any, come after this, and this chip's are of another clock)."""
+        self._ready = [[0, 0] for _ in range(4)]
+        self._pre_ok = [[0, 0] for _ in range(4)]
+        self.chip._refresh_end = 0
+
     def bus_released(self) -> None:
         """For the board: this chip gave the bus away (HM 7.10). "Both banks will become
         inactive even in the bank active mode ... after the bus is released by bus

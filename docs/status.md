@@ -49,6 +49,9 @@ later, out of nowhere. A chip that took up a state did not have it, so the two w
 (34 of 416 random programs of a reader's at pipeline timing; none now). Every trap's timing moves by
 it; nothing measured judges the new one: DOC only. sh2-rust transcribes the old placement.
 
+A state without pipeline data now also drops the clocks of what was in flight in the chip that takes
+it up: the buffered write's end, a purge behind it, the multiplier, a refresh, the SDRAM banks.
+
 ## What has not been rerun, and what that leaves open
 
 - **Rung 2 (the MAME replays), closed on 2026-12-23.** It had not been rerun from `d4afab5`

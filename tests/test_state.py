@@ -203,6 +203,35 @@ def test_a_state_built_by_hand_keeps_what_the_chip_holds():
     assert original.chip.cache.valid == lines
 
 
+@pytest.mark.parametrize(
+    "stale", ["buffered write", "purge behind it", "multiplier", "refresh", "bank"]
+)
+def test_a_state_built_by_hand_drops_the_clocks_of_what_was_in_flight(stale):
+    # A state without ``pipeline`` and ``internal`` says nothing was in flight. Until
+    # 2026-12-24 the chip kept the ends of its own last accesses, and a state from an
+    # earlier clock then waited for them.
+    chip = _new(False, "32x", False).chip
+    late = 1_000_000
+    early = type(chip.state)(pc=0x100, clock=5000, modules=chip.state.modules)
+    if stale == "buffered write":
+        chip._wb_end = late
+    elif stale == "purge behind it":
+        chip._ccr_at, chip._ccr_value = late, 0x11
+    elif stale == "multiplier":
+        chip._p_mm_end = late
+    elif stale == "refresh":
+        chip._refresh_end, chip._bsc_due = late, 0
+    else:
+        chip.bsc._ready[3][:] = chip.bsc._pre_ok[3][:] = [late, late]
+    chip.restore_state(early)
+    assert chip._ccr_at == 0
+    chip._read(0x26000000, 32)
+    chip.R[1] = 0x06000000
+    for _ in range(8):  # harness_speed's program; it multiplies
+        chip.step()
+    assert chip._p_mm_end < late and chip.clock < 6000
+
+
 # -- DMA address errors (HM table 4.6, 9.2.7, 9.3.8; sh2-rust R2) ---------------------------------
 
 
