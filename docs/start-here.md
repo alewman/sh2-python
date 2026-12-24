@@ -220,7 +220,8 @@ external cycles reach the board. Consequences the contract has to carry:
 - Cache hits, data-array accesses and on-chip module accesses make **no
   external cycle**.
 - A cache-through read or on-chip module read costs an extra cycle "to
-  determine the cycle" before the internal bus cycle starts (HM 7.11.2).
+  determine the cycle" before the internal bus cycle starts (HM 7.11.2; built for
+  cache-through reads, not for on-chip modules).
 - **Instruction fetches from cache-through space are always longwords** (HM
   7.11.2); a branch to a 4n+2 address in a 16-bit area therefore reads the
   4n halfword too. PM 7.7.5: "SH-2 always fetches instructions with a long

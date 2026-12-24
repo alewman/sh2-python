@@ -28,7 +28,10 @@ the free-running timer (output pin and input capture), the watchdog, the serial 
 standby. Time is counted in clock states by a model of the five-stage pipeline Hitachi's manual
 draws, or at a coarser level (`timing="instruction"`). Also: a debugger, traces, save states.
 
-**Not here.** The user break controller is a register map only. The timer's external clock pin is
+**Not here.** On-chip module registers cost 1 state an access; Sega's 32X Technical Bulletin #32
+gives minimums of 3 (bus, DMA, divider, break controller), 4 (interrupt, cache and standby
+control) and 11 (timer, watchdog, serial port), so code that polls them runs too fast here
+([the timer's read](docs/read-cycles.md)). The user break controller is a register map only. The timer's external clock pin is
 not sampled; DRAM, pseudo-SRAM and burst-ROM cycle shapes and the bus arbitration between two
 SH-2s are not modelled (a board adds waits itself); standby can end without an NMI or a reset.
 Other SuperH chips (SH-1, SH-DSP, SH-4) are not covered. Version 0.1.0.dev0, not on PyPI.
@@ -67,7 +70,7 @@ chip.reset()  # reads PC and R15 from vectors 0 and 1, through read
 states = chip.step()  # one instruction; returns the clock states it took
 assert chip.R[0] == 42
 states += chip.step()
-assert chip.R[0] == 43 and states == 11  # 6 + 5: each fetch here is a two-state bus cycle
+assert chip.R[0] == 43 and states == 13  # 7 + 6: each fetch here is a two-state bus cycle, one state late
 ```
 
 The host owns the memory and passes it in as two functions, called once for each bus cycle the

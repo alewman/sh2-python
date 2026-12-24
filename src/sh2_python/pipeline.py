@@ -258,6 +258,10 @@ class PipelineMixin:
         # ends, and the clock from which an access must look at the BSC first.
         self._refresh_end = 0
         self._bsc_due = self.bsc.refresh_at
+        # The idle cycles (HM 7.9; _core.py ``_idle``): the area of the last external access
+        # if it was a read (else -1), and the state its cycle ended.
+        self._idle_area = -1
+        self._idle_from = 0
         self._pipeline_restart()
 
     def _pipeline_restart(self) -> None:

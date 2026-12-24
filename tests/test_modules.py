@@ -358,7 +358,7 @@ def test_board_wait_states_lengthen_the_cycle():
     chip._read(0x20000000, 32)
     # Reset WCR: area 0 long wait = 3 (BCR1.A0LW = 00, C22); 2 + 3 + 5 states, all of
     # them the access's (the MA or IF that makes it lasts its cycles, PM 7.2.3).
-    assert chip.clock - start == 2 + 3 + 5
+    assert chip.clock - start == 1 + 2 + 3 + 5  # after the read's extra state (HM 7.11.2)
 
 
 def test_area0_long_wait_resets_to_three_waits():

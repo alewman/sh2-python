@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Undocumented behaviour, open items, and where sources contradict
 
-Items **U1–U25** are behaviours the manuals leave unsaid, ambiguous, or say
+Items **U1–U26** are behaviours the manuals leave unsaid, ambiguous, or say
 only in passing, that a core must still decide. **C1–C22** are places where
 sources contradict each other. Each says what is known, from which tier, and
 what the build should do; "open" means nothing above emulator tier settles it.
@@ -523,6 +523,29 @@ with TCR 49Eh and wiped all of the Saturn's work RAM-H). DM = 10 (decrement) wit
 program that runs such a count and reads DAR and the destination would settle the split.
 `tests/test_state.py::test_a_16_byte_count_not_a_multiple_of_4_ends_inside_the_unit`
 hangs on the rule before (a count of 1, 6 or 49Eh runs on).
+
+## U26 — The read's extra cycle and the idle cycles: what HM 7.11.2 and 7.9 leave to the reader
+
+The rules themselves are DOC ([read-cycles.md](read-cycles.md)). What the text does not say, all
+provisional (2026-12-24):
+
+- **A read behind a buffered write**: whether the extra cycle runs beside the write's last state or
+  after its end. **Build**: after. FITTED, against the first reading built here, and against where
+  7.11.2 leans: of rung 4's 92 bus-crossing loops (one CPS-3, MEASURED) 57 tell the two apart and
+  56 are nearer with "after". They are stores and cache-through loads.
+- **A miss behind a buffered write**: the search state too comes after the write's end. HYPOTHESIS:
+  no loop has a fill behind a write, and a search needs only the cache bus.
+- **The cache area with the cache off** is read as the cache-through area is, extra cycle included.
+  HYPOTHESIS: 7.11.2 names "cache-through areas" only.
+- **From where an idle cycle counts**: the end of the read's last state (a synchronous DRAM burst's
+  unused data cycles included) to the first state of the next external cycle. The reads' own extra
+  cycle is a gap. HYPOTHESIS.
+- **Slave mode** has none, since it asks for the bus at every access (HM 7.10) and 7.9 excepts
+  arbitration; in master mode `bsc.bus_released()` clears them. Partial-share mode is not modelled.
+  HYPOTHESIS, and every timing of the Saturn's and the 32X's slave stands on it.
+- **IW = 11**, reserved, counts as 2. HYPOTHESIS.
+- **The external vector fetch** has no extra cycle, waits for no idle cycle and causes none.
+  HYPOTHESIS.
 
 ## Contradictions
 

@@ -93,8 +93,9 @@ def _run(chip, steps):
 
 #: Attributes that only live inside one access or one callback (set before they are
 #: read): the MA being closed (pipeline.py ``_ma_next``/``_ma_close``) and the states of
-#: the SDRAM callback last made (``cycle_states``, a callback's own, bsc.py docstring).
-_SCRATCH = {"_p_ma_t0", "_p_ma_is_mul", "cycle_states", "_cycle_states"}
+#: the SDRAM callback last made (``cycle_states``, a callback's own, bsc.py docstring), and the
+#: width of the access a callback belongs to.
+_SCRATCH = {"_p_ma_t0", "_p_ma_is_mul", "access_width", "cycle_states", "_cycle_states"}
 
 
 def _attributes(obj, path, out):
@@ -163,6 +164,10 @@ def test_a_refresh_request_due_at_the_step_boundary_is_in_the_state(cache):
     # (OBSERVED: saturn-rust's Virtua Fighter 2 round trip at frame 3,900, the master's
     # request falling at the frame's last step end, 2026-12-17).
     original = _new(cache, "32x", False)
+    if not cache:
+        # The loop is periodic: at 89 counts none of its steps ends on a request (one did
+        # until the reads had their extra state, 2026-12-24); at 91 one does.
+        original.chip._write(RTCOR, 32, 0xA55A005B)
     for _ in range(20000):
         _run(original.chip, 1)
         if original.chip.bsc.refresh_at <= original.chip.clock:
@@ -461,7 +466,7 @@ def test_a_state_of_another_layout_is_refused_before_anything_is_written(age):
     old = _unversioned(old) if age == "no number" else dataclasses.replace(old, version=1)
     fresh = _new(True, "32x", True)
     before = fresh.chip.capture_state()
-    with pytest.raises(ValueError, match="layout 1, this core reads 2"):
+    with pytest.raises(ValueError, match="layout 1, this core reads 3"):
         fresh.chip.restore_state(old)
     assert fresh.chip.capture_state() == before != saved
 

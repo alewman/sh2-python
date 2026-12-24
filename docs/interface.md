@@ -10,7 +10,10 @@
 The bus is two callables, one call per external bus cycle, at `chip.clock` (φ states since
 construction): `read(address, width, kind) -> int` and `write(address, width, value, kind)`
 (docs/handoff-brief.md, "The bus contract"). Inside a callback the board may add WAIT
-states to `chip.wait` and change the pins.
+states to `chip.wait` and change the pins. `chip.access_width` there is the width of the access the cycle
+belongs to (8, 16 or 32): two 16-bit cycles of one longword say 32, two word accesses 16; a line
+fill's cycles say 32. A callback must not make an access on the same chip: the width of the inner one
+would stay for the rest of the outer one.
 
 - **Pins in**, plain attributes the board sets: `irl` (0-15, the inverted IRL3-IRL0 level),
   `nmi` (the level; the edge ICR.NMIE selects is detected), `dreq0`/`dreq1`, `ftci` (not
@@ -33,9 +36,13 @@ states to `chip.wait` and change the pins.
   longword) -> longword`, optional, transforms each fetched instruction longword between the
   cache, bus or data array and the decoder; full fetch address, fetches only, no time, not
   in save states.
+- **Read cycles**: `SH7604(..., read_cycles=True)`, the default, charges the state a read costs
+  outside the cache and the idle cycles after a read ([read-cycles.md](read-cycles.md)). A board
+  whose bus was given to another master between two accesses says so with
+  `chip.bsc.bus_released()`: no idle cycle follows arbitration (HM 7.9). A slave chip has none.
 - **State**: `chip.capture_state()` and `restore_state()` (a `ChipState`); the FRT's part of
   `ChipState.internal` holds the FTI level and the captures in flight.
   `ChipState.version` numbers the layout: `restore_state()` refuses any other with a
   `ValueError` and leaves the chip as it was (2 since 2026-12-23, when the watchdog's two read
-  latches joined; states from before carry no number and are refused too).
+  latches joined; 3 since 2026-12-24, with the bus controller's last read; states from before carry no number and are refused too).
 

@@ -82,9 +82,9 @@ count as above).
 
 Not modelled (each changes timing only): DRAM, pseudo-SRAM and burst-ROM cycle shapes
 (HM 7.6-7.8) and their refresh (those areas stay ordinary cycles), self-refresh (RMD =
-1: no refresh is made), the SDRAM mode-register writes (H'FFFF8000-, HM 7.5.8), idle
-cycles (WCR.IW, HM 7.9), arbitration itself (HM 7.10: the board's). The write buffer
-(HM 7.11.2) is the chip's (``_core.py``).
+1: no refresh is made), the SDRAM mode-register writes (H'FFFF8000-, HM 7.5.8),
+arbitration itself (HM 7.10: the board's). The write buffer (HM 7.11.2) and the idle
+cycles (WCR.IW, HM 7.9; ``idles`` here has the numbers) are the chip's (``_core.py``).
 """
 
 from sh2_python._module import LongwordModule, Register
@@ -148,6 +148,8 @@ class BSC(LongwordModule):
         #: Programmed waits of each area (ordinary space), and whether WAIT is sampled.
         self.waits = [0, 0, 0, 0]
         self.wait_pin = [True, True, True, True]
+        #: Idle states after a read of each area (WCR's IW bits; HM 7.2.3, 7.9).
+        self.idles = [2, 2, 2, 2]
         #: States of one ordinary-space cycle in each area before the board's waits; for
         #: a synchronous DRAM area, inside a callback, the states of the call being made.
         self.cycle_states = [2, 2, 2, 2]
@@ -202,6 +204,8 @@ class BSC(LongwordModule):
         sz = (mcr >> 6) & 1
         for area in range(4):
             w = (wcr >> (2 * area)) & 3
+            # 11 is reserved (HM 7.2.3): taken as the most the manual gives (U26).
+            self.idles[area] = min((wcr >> (8 + 2 * area)) & 3, 2)
             if self.sdram[area]:
                 # Wn1/Wn0 are the CAS latency; WAIT is ignored; MCR.SZ is the port
                 # (HM 7.2.3, 7.2.4).
@@ -249,8 +253,10 @@ class BSC(LongwordModule):
     def bus_released(self) -> None:
         """For the board: this chip gave the bus away (HM 7.10). "Both banks will become
         inactive even in the bank active mode ... after the bus is released by bus
-        arbitration" (HM 7.5.6); the precharge's own states are not modelled."""
+        arbitration" (HM 7.5.6); the precharge's own states are not modelled. Nor are idle
+        cycles put after it: "an empty cycle is inserted for arbitration" (HM 7.9)."""
         self.close_banks()
+        self.chip._idle_area = -1
 
     def read_start(self, area: int, address: int, clock: int) -> tuple[int, int]:
         """A burst read of ``address`` wanted at ``clock``: (its first state, its command
@@ -480,12 +486,14 @@ class BSC(LongwordModule):
         """Each area's two banks (open row, ready, precharge allowed), CMF as last read,
         then the chip's refresh fields (``_refresh_end``, ``_bsc_due``, _core.py) and the
         next request not yet made (``refresh_at``: one already due at a step boundary is
-        made at the next step's start, and the registers alone give the match after it)."""
+        made at the next step's start, and the registers alone give the match after it),
+        then the last read's area and end (``_idle_area``, ``_idle_from``)."""
         out: list[int] = []
         for area in range(4):
             out += self._rows[area] + self._ready[area] + self._pre_ok[area]
         chip = self.chip
-        return (*out, int(self._cmf_read), chip._refresh_end, chip._bsc_due, self.refresh_at)
+        return (*out, int(self._cmf_read), chip._refresh_end, chip._bsc_due, self.refresh_at,
+                chip._idle_area, chip._idle_from)  # fmt: skip
 
     def load_internal(self, values: tuple[int, ...]) -> None:
         for area in range(4):
@@ -496,6 +504,7 @@ class BSC(LongwordModule):
         self._cmf_read = bool(values[24])
         self.chip._refresh_end, self.chip._bsc_due = values[25], values[26]
         self.refresh_at = values[27]
+        self.chip._idle_area, self.chip._idle_from = values[28], values[29]
 
 
 __all__ = ["BSC"]

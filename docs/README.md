@@ -8,7 +8,8 @@ Read in this order.
 | [start-here.md](start-here.md) | The SH7604 and its modules; registers; the instruction set and its machine-readable sources; the pipeline; delay slots; exceptions and interrupts; the cache's address spaces; the bus as the board sees it; what the core does not own |
 | [interface.md](interface.md) | The bus functions, the pins in and out, the timer's input capture pin, the fetch filter, save states (moved from the README on 2026-12-22) |
 | [timing.md](timing.md) | The state tables; IF/MA contention, load-use, the multiplier, branches, exceptions; cache, divider, external bus and DMA costs; the hardware measurements that exist and how they compare |
-| [undocumented-behavior.md](undocumented-behavior.md) | Items U1-U25 (delay-slot PC, not-taken `BT/S`, the "2.5 cut" interrupt bug, purge ordering, overrun fetches, DIVU overflow, ...), contradictions C1-C22 between sources |
+| [read-cycles.md](read-cycles.md) | The state a read costs outside the cache, a fill's search, the idle cycles after a read: the manual's text, what was expected before the code and what came out; the plan for the timer's read |
+| [undocumented-behavior.md](undocumented-behavior.md) | Items U1-U26 (delay-slot PC, not-taken `BT/S`, the "2.5 cut" interrupt bug, purge ordering, overrun fetches, DIVU overflow, ...), contradictions C1-C22 between sources |
 | [validation.md](validation.md) | Every oracle by tier with its pin, what it can decide, what ran here; what could not be found; the rung plan |
 | [status.md](status.md) | Every check as a row with its command, count, commit and date; what has not been rerun; who follows which commit; what is owed |
 | [provenance.md](provenance.md) | Where each part came from, the licences, the 2026-11 audit and rewrite, the closed-box rule |

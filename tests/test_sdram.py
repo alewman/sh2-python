@@ -33,7 +33,8 @@ def board(*, mcr=MCR_32X, wcr=0x0055, refresh=False, mode="master", cache=True):
     def write(address, width, value, kind):
         log.append(("w", address, width, kind, chip.clock, chip.bsc.cycle_states[3]))
 
-    chip = SH7604(read, write, mode=mode, area0_width=16)
+    # The bursts alone: what goes before a read is tests/test_read_cycles.py's.
+    chip = SH7604(read, write, mode=mode, area0_width=16, read_cycles=False)
     for address, value in ((BCR1, 0x0001), (BCR2, 0x00A8), (WCR, wcr), (MCR, mcr)):
         chip._write(address, 32, 0xA55A0000 | value)
     if refresh:
@@ -285,7 +286,8 @@ def test_reset_values_select_no_sdram_and_no_refresh():
     assert chip.bsc.sdram == [False] * 4
     assert chip.bsc.refresh_at > 1 << 60
     chip._write(CCR, 8, 0x01)
-    assert states(chip, lambda: chip._read(SDRAM, 32)) == 4 * (2 + 6)  # WCR's long wait
+    # The search (HM 7.11.2), then four cycles with WCR's long wait.
+    assert states(chip, lambda: chip._read(SDRAM, 32)) == 1 + 4 * (2 + 6)
     assert len(log) == 4
 
 

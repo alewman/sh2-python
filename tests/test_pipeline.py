@@ -138,7 +138,7 @@ def _board(fig: Figure):
         if 0 <= offset < len(memory):
             memory[offset : offset + width // 8] = value.to_bytes(width // 8, "big")
 
-    chip = SH7604(read, write)
+    chip = SH7604(read, write, read_cycles=False)
     chip.bsc.cycle_states[:] = [1, 1, 1, 1]  # PM's one-state memory
     chip.R = [DATA + 0x40 * i for i in range(16)]
     chip.R[14] = DATA + 1  # LOAD_ODD's misaligned address

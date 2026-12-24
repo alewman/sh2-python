@@ -40,17 +40,52 @@ as one; rung 6 is the machines that use this chip, which keep their own records.
 The 2026-12-22 runs were made on a shared Linux machine, one at a time: the quick suite takes 11 s
 on CPython and 20 s on PyPy, rung 1 in full 4 s and rung 4 in full 13 s on PyPy.
 
-## 2026-12-24: the fetch beside a trap's EX
+## Branch `read-cycles-2026-12-24` (from `042d60f`, holds main's `05c1c1f`; not merged, not pushed)
 
-PM figures 7.93 and 7.97 draw the third instruction's IF beside the first EX of `TRAPA` and of an
-illegal instruction (a bus cycle when it stands at 4n). Until this day it was put in a slot already
-over: missing at the trap and, unless a later fetch took its place in the ring, made 64 slots
-later, out of nowhere. A chip that took up a state did not have it, so the two went on differently
-(34 of 416 random programs of a reader's at pipeline timing; none now). Every trap's timing moves by
-it; nothing measured judges the new one: DOC only. sh2-rust transcribes the old placement.
+The state a read costs outside the cache, a fill's search state, the idle cycles after a read (DOC:
+HM 7.11.2, 7.9), and `chip.access_width` for a board's callback: [read-cycles.md](read-cycles.md).
+On by default; `read_cycles=False` leaves them out. Save states have layout 3. Also mended: a state
+without pipeline data left the clocks of the chip's own last accesses standing (`b61ce2a`).
 
-A state without pipeline data now also drops the clocks of what was in flight in the chip that takes
-it up: the buffered write's end, a purge behind it, the multiplier, a refresh, the SDRAM banks.
+**An older bug of the pipeline, found by a reader's random programs and mended here** (`3118869`):
+the fetch that PM figures 7.93 and 7.97 draw beside the first EX of `TRAPA` and of an illegal
+instruction (the third instruction's, a bus cycle when it stands at 4n) was put in a slot already
+over. It was missing at the trap and, unless a later fetch took its place in the ring, made 64
+slots later, out of nowhere. A chip that took up a state did not have it, so the two went on
+differently (34 of 416 of the reader's programs at pipeline timing; now 0 of the same 600 seeds and
+0 of 3,000 others, both levels). Every trap's timing moves by it, and nothing measured judges the new one: DOC only. `read_cycles=False` was `042d60f` state for
+state over the reader's 4,000 random boards; since this mend it is so only up to the first trap.
+sh2-rust transcribes this file and wants the same look.
+
+| Check | Command | Count | Date |
+| --- | --- | --- | --- |
+| Quick suite, no references fetched, CPython 3.14.4 and PyPy 3.11.15 | `python -m pytest` | 1,420 passed, 1 skipped, 3 deselected, on each (`f2d22ee`) | 2026-12-24 |
+| Rungs 1 and 4 in full, PyPy | `python -m pytest -m slow tests/test_rung1.py tests/test_rung4.py` | 2 passed (`f2d22ee`) | 2026-12-24 |
+| Faults put in on purpose, CPython and PyPy | `python scripts/seeded_faults.py` | 47 of 47 caught, on each (`f2d22ee`) | 2026-12-24 |
+| Lint | `python -m ruff check .` | clean | 2026-12-24 |
+| Boards on this core, their quick suites, PyPy | theirs | sega32x-python `1d6e4ec` 119 of 119, as on `042d60f`; saturn-python `40d50b4` 998 of 999, one expectation moves (below); cps3-python `eef8855` 180 of 180, 11 skipped (all three on `f2d22ee`) | 2026-12-24 |
+| Rung 2 with the cache on, boot ROM and cartridge seeded, PyPy | `validation/rung2/replay.py LOG --cache --seed ...` | `f2d22ee`: BC Racers 30,164,032 instructions, the 58 `mame-interrupt-after-ldc` and nothing else; Doom 34,555,701, nothing: as before the branch | 2026-12-24 |
+| Rung 2, cache off, all four games, PyPy | `validation/rung2/replay.py LOG` | `f2d22ee`: BC Racers as above; Doom, Knuckles' Chaotix 32,543,515, Virtua Racing Deluxe 31,791,810, nothing attributed | 2026-12-24 |
+| Rung 4's loops on cps3-python's board (one CPS-3; within 2 %) | its `scripts/device_loops.py` | 29 of 38 and 85 of 137 (`f2d22ee`), against 26 and 68 on `d4afab5` | 2026-12-24 |
+
+The one: `tests/test_devices.py::test_smpc_sshon_releases_the_slave` wants the slave's PC to be
+H'400 at one instant, in a two-instruction loop at H'400 and H'402 that it has entered in both
+cores; the instant is taken from the master's clock and now falls two states later in the loop.
+
+**Provisional (2026-12-24)**: on by default; the choices of U26; no state for on-chip module reads.
+
+**32xspd through sega32x-python, on `b61ce2a`, and the same to the figure on `f2d22ee`** (2026-12-24,
+380 frames; the core before the branch gives the figures of 2026-11-05 on the same board): goes against rules 1 and 2
+as built. One fill an iteration comes out right; four reads in a row, 2.2 to 2.7 states too fast
+before, are now 1.6 to 2.3 too slow (sparse ROM read, coarse: right before, 3.3 too slow now). Not fitted; table and a hypothesis in read-cycles.md.
+
+**Slave mode has no idle cycles at all**: one HYPOTHESIS (U26) under every slave timing of the Saturn
+and the 32X.
+
+**Go on here**: whether the rules stay on by default (they are nearer than none on every
+moved row but sparse ROM read); then the boards' long runs on this commit. In the 32X and Saturn boards no code says yet when the bus changed hands
+(`bsc.bus_released()`), so their masters get idle cycles where HM 7.9 has none. The timer's read is
+a plan in read-cycles.md, with a rule that fits all ten measured loops.
 
 ## What has not been rerun, and what that leaves open
 
@@ -134,7 +169,7 @@ its decision numbers were renumbered. `docs-2026-12-22` is this documentation pa
   reset, and the user break controller beyond its register map (the "Not modelled" notes in
   `frt.py`, `dmac.py`, `_core.py` and `ubc.py`).
 - A campaign of faults put in on purpose against this repository's own tests. Only the two
-  small ones in the table have been done here.
+  small ones in the table and the read cycles' (`scripts/seeded_faults.py`) have been done here.
 - jgenesis' source is still fetched (unopened) for the rung-1 harness; moving that fetch to
   emu-tools-gpl is recorded as owed in [provenance.md](provenance.md).
 - The SH toolchain and the self-written test programs of validation.md's "What could not be

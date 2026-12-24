@@ -192,6 +192,9 @@ class SH7604(
     * ``sdram_refresh``: whether the BSC makes its auto-refresh cycles (HM 7.5.7). Default
       True. False is a board's coarser profile: RTCNT and CMI still count, no refresh cycle
       is made and no bank is closed by one (bsc.py).
+    * ``read_cycles``: whether a CPU read outside the cache costs its extra state and the BSC
+      puts idle cycles after reads (HM 7.11.2, 7.9; docs/read-cycles.md). Default True. False
+      is the programming manual's one-state memory, or a coarser profile; not hardware.
     * ``observe``, ``fetch_filter``, ``on_ftoa``, ``on_ftob``, ``on_dack``, ``on_txd``,
       ``on_wdtovf``: the optional callables of the module docstring.
 
@@ -216,6 +219,7 @@ class SH7604(
         undefined: int = 0,
         timing: str = "pipeline",
         sdram_refresh: bool = True,
+        read_cycles: bool = True,
         observe: Callable[[int, int, int], None] | None = None,
         fetch_filter: Callable[[int, int], int] | None = None,
         on_ftoa: Callable[[int, int], None] | None = None,
@@ -257,7 +261,13 @@ class SH7604(
         self.ftci = 0  # ``fti`` is a property: the FRT keeps the level (set_fti)
         #: Inside a bus callback: the board adds WAIT-pin states here (0 on entry).
         self.wait = 0
+        #: Inside a data callback: the width of the access the cycle belongs to (8, 16 or 32; a
+        #: line fill's and a 16-byte DMA unit's are longwords), however narrow the port.
+        self.access_width = 0
         self.clock = 0
+        #: States before a CPU read that leaves the cache bus; whether idle cycles are made.
+        self._read_extra = 1 if read_cycles else 0
+        self._idle_cycles = read_cycles and mode == "master"
 
         # CPU registers (HM 2.1; values before reset are the "undefined" choice).
         u = self.undefined
@@ -486,6 +496,9 @@ class SH7604(
         self._address_error = state.address_error
         self._nmi_pending = state.nmi_pending
         self.clock = state.clock
+        # A state without ``internal`` says nothing of the last access: no idle cycles after
+        # it, whatever this chip did before.
+        self._idle_area = -1
         self.bsc.forget_times()
         if state.pipeline:
             self._load_pipeline_state(state.pipeline)
@@ -506,6 +519,8 @@ class SH7604(
                 module.load_internal(values)
         if "chip" in internal:
             (self._nmi_seen,) = internal["chip"]
+        if not self._idle_cycles:
+            self._idle_area = -1  # a state from a chip that makes them, in one that does not
         self.intc.update()
         self._reschedule()
 

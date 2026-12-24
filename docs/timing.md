@@ -204,6 +204,12 @@ of section 7 reproduced state for state, tests/test_pipeline.py; validation.md "
   misses, a DMA read), waits for them to end; cache hits and on-chip accesses do
   not. A CCR write that finds a store buffered lands when the store's cycles end,
   cache hits using the old lines meanwhile (U9, C20).
+- **The read's extra cycle, the fill's search cycle, the idle cycles** (2026-12-24; HM
+  7.11.2, 7.9; U26; [read-cycles.md](read-cycles.md)). A CPU read or fetch that goes
+  through the cache starts its bus cycle one state after its MA or IF does, and so does a
+  line fill (the search). The BSC then keeps WCR's idle states after a read before a read
+  of another area or a write, one at least before a write. At both timing levels;
+  `read_cycles=False` leaves them out.
 - **Clock.** `chip.clock` inside a callback is the state the cycle starts on: an MA
   at its slot's start, a fetch after the MA when they split. Between steps it is the
   start of the scheduler's cursor (the last instruction's last MA, or its EX), so
@@ -214,16 +220,11 @@ Simplified or not yet modelled (later rungs; each changes timing only):
 
 - **DMA writes** are not buffered: their cycles hold the bus until they end (HM
   7.11.2's dual-address rule is rung 5's).
-- **Cache-through reads' extra cycle** "to determine the cycle" (HM 7.11.2) and a
-  line fill's tag-check state are not added; a fill lasts its four cycles. No
-  CPU-resident hardware number needs them (rung 4); DP's flash numbers fit the extra
-  cycle (a cache-through long read 6.01 clocks against a 5-clock transfer in a
-  20.06-clock fill, DP table 6), but they cross the CPS3's bus (a detector).
 - **On-chip module registers** take one state (plus the DIVU's stall), not TB #32's
   3/4/11.
 - **DMA** cycles made at a step boundary delay the CPU's slots by their length (the
   bus is held); cycle-steal interleaving is rung 5/6.
-- **Burst-ROM, DRAM and pseudo-SRAM cycle shapes, idle cycles, arbitration** are the
+- **Burst-ROM, DRAM and pseudo-SRAM cycle shapes, arbitration** are the
   BSC's later work (rung 5/6); those areas' cycles are ordinary-space cycles.
   Synchronous DRAM cycles and auto-refresh are built ("Synchronous DRAM" below).
 - A `BT`/`BF` whose target is the next instruction counts as not taken.
@@ -345,7 +346,8 @@ The board owns what is outside the pins; the BSC owns the shape of each cycle.
 - **Ordinary space**: 2 states without waits (HM 7.4.1). WCR's W bits add
   0, 1 or 2 programmed waits per area, or select BCR1's long wait; any setting
   but "no wait" also samples the external WAIT pin (HM 7.2.3). WCR's IW bits
-  insert 0, 1 or 2 idle cycles between a read and a following write (HM 7.9).
+  insert 0, 1 or 2 idle cycles between a read and a following write (one at least) or a
+  read of another area (HM 7.9; built 2026-12-24).
 - **Burst ROM, DRAM, pseudo-SRAM** (HM 7.6–7.8): not modelled; ordinary cycles.
 - **Synchronous DRAM** (HM 7.5; built 2026-11-05, `bsc.py` has the table). Selected by
   BCR1 DRAM2–DRAM0 (area 3, area 2 or both); the port is MCR.SZ's, WCR's bits are the
@@ -365,6 +367,9 @@ The board owns what is outside the pins; the BSC owns the shape of each cycle.
   | word write: same row / idle bank / other row | 3 | 1 / 2 / 3 | figures 7.23 / 7.22 / 7.24 |
   | longword write | 6 | two single writes (2–6) | HM 7.5.5 |
   | auto-refresh, every 356 states | none | 7: Tp Trr + TRAS + 2 | HM 7.5.7, figure 7.25 |
+
+  These are the bursts alone, as HM's figures draw them. Since 2026-12-24 a CPU read or fill
+  has one state more in front of it, and a write straight after a read one idle state.
 
   In auto-precharge mode (RASD = 0, and always in area 2) every cycle starts with Tr;
   Tap (reads) and Trwl + Tap (writes) hold only the bank (U23). Banks close at a

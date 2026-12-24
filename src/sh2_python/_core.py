@@ -335,13 +335,9 @@ class CoreMixin:
             if self.cache.enabled:
                 value = self._cache_read(address, 32, FETCH)
             else:
-                if self.observe is not None:
-                    self.observe(address, 32, FETCH | THROUGH)
-                value = self._bus_read(address, 32, FETCH | THROUGH)
+                value = self._through_read(address, 32, FETCH | THROUGH)
         elif space == 1:
-            if self.observe is not None:
-                self.observe(address, 32, FETCH | THROUGH)
-            value = self._bus_read(address, 32, FETCH | THROUGH)
+            value = self._through_read(address, 32, FETCH | THROUGH)
         elif space == 6:
             value = self.cache.get(address & 0xFFC, 32)
         else:
@@ -401,9 +397,7 @@ class CoreMixin:
             # through and updates a hit line. Each is one of its MAs (PM figure 7.76).
             if self._p_ma_left:
                 self._ma_next()
-            if self.observe is not None:
-                self.observe(address, 8, THROUGH)
-            value = self._bus_read(address, 8, THROUGH)
+            value = self._through_read(address, 8, THROUGH)
             if self._p_ma_left:
                 self._ma_next()
             if self.observe is not None:
@@ -426,13 +420,9 @@ class CoreMixin:
                 self._settle_ccr()
             if self.cache.enabled:
                 return self._cache_read(address, width, DATA)
-            if self.observe is not None:
-                self.observe(address, width, THROUGH)
-            return self._bus_read(address, width, THROUGH)
+            return self._through_read(address, width, THROUGH)
         if space == 1:
-            if self.observe is not None:
-                self.observe(address, width, THROUGH)
-            return self._bus_read(address, width, THROUGH)
+            return self._through_read(address, width, THROUGH)
         if space == 7:
             return self._onchip_read(address, width)
         if space == 6:
@@ -498,11 +488,15 @@ class CoreMixin:
             if self._ccr_at:
                 self._settle_ccr()
                 if not cache.enabled:
+                    self.clock += self._read_extra
                     return self._bus_read(address, width, kind | THROUGH)
                 way = cache.lookup(address)
                 if way >= 0:  # not purged after all: the CCR write kept the cache
                     cache.touch(entry, way)
                     return cache.get((way << 10) | (entry << 4) | (address & 15), width)
+        # DOC: HM 7.11.2, figure 8.4: the CPU "first takes a cycle to find the cache"; on a
+        # miss the internal bus starts after it. After the buffered write: ``_through_read``.
+        self.clock += self._read_extra
         if cache.ccr & (CCR_ID if kind & FETCH else CCR_OD):
             # ID/OD: "the missed address data is read and directly transferred to the
             # CPU" without replacing (HM 8.4.5).
@@ -514,6 +508,9 @@ class CoreMixin:
         # The fill is one access: no refresh between its cycles (HM 7.5.7).
         if self.clock >= self._bsc_due:
             self._refresh_before()
+        if self._idle_area >= 0:
+            self._idle(area, False)
+        self.access_width = 32
         if self._sdram[area]:
             self._sdram_fill(base, line, address, kind, area)
         else:
@@ -534,11 +531,40 @@ class CoreMixin:
                         value = (value << port) | part
                 cache.put(base | offset, 32, value)
                 flag = 0
+        if self._idle_cycles:
+            self._idle_area, self._idle_from = area, self.clock
         if self.clock >= self._bsc_due:
             self._refresh_after()
         return cache.get(base | (address & 15), width)
 
     # -- the external bus (through the BSC) -------------------------------------------
+
+    def _through_read(self, address: int, width: int, kind: int) -> int:
+        """A CPU read that does not ask the cache (HM 8.4.3), or a fetch.
+
+        DOC: HM 7.11.2: "after an extra cycle is added to determine the cycle, the read
+        cycle is started through the internal bus" (figures 8.6, 8.7). Behind a buffered
+        write it comes after the write's end, not beside it: the manual does not say, one
+        CPS-3's timed loops chose it (FITTED, U26).
+        """
+        if self.observe is not None:
+            self.observe(address, width, kind)
+        if self.clock < self._wb_end:
+            self.clock = self._wb_end
+        self.clock += self._read_extra
+        return self._bus_read(address, width, kind)
+
+    def _idle(self, area: int, write: bool) -> None:
+        """The idle cycles after a read of ``_idle_area`` (HM 7.9); called while that is
+        the last external access. DOC: before a read of another area or any write, WCR's
+        IW number for the area read, a write one at least; states the bus was free count."""
+        states = self.bsc.idles[self._idle_area]
+        if write:
+            states = states or 1
+        elif area == self._idle_area:
+            return
+        if self.clock < self._idle_from + states:
+            self.clock = self._idle_from + states
 
     def _bus_read(self, address: int, width: int, kind: int) -> int:
         """One CPU or DMAC read on the external bus, split into port-width cycles.
@@ -553,6 +579,10 @@ class CoreMixin:
             self._refresh_before()
         address &= 0x1FFFFFFF
         area = (address >> 25) & 3
+        # An external vector fetch is no CS space's cycle: no idle cycles (U26).
+        if self._idle_area >= 0 and not kind & VECTOR:
+            self._idle(area, False)
+        self.access_width = width
         if self._sdram[area]:
             value = self._sdram_read(address, width, kind, area)
         else:
@@ -565,6 +595,8 @@ class CoreMixin:
                 for i in range(width // port):
                     part = self._cycle_read(address + i * step, port, kind, area)
                     value = (value << port) | part
+        if self._idle_cycles and not kind & VECTOR:
+            self._idle_area, self._idle_from = area, self.clock
         if self.clock >= self._bsc_due:
             self._refresh_after()
         return value
@@ -606,6 +638,10 @@ class CoreMixin:
             self._refresh_before()
         address &= 0x1FFFFFFF
         area = (address >> 25) & 3
+        if self._idle_area >= 0:
+            self._idle(area, True)
+            self._idle_area = -1  # none after a write (HM 7.9); its cycles outlast them anyway
+        self.access_width = width
         cycle = self._sdram_write if self._sdram[area] else self._cycle_write
         port = self._ports[area]
         if width <= port:
@@ -814,10 +850,15 @@ class CoreMixin:
                 self._refresh_before()
             address &= 0x1FFFFFFF
             area = (address >> 25) & 3
+            if self._idle_area >= 0:
+                self._idle(area, False)
+            self.access_width = 32
             port = self._ports[area]
             per = 32 // port
             calls = [(address + i * (port >> 3), port, kind) for i in range(4 * per)]
             values = self._sdram_burst(address, calls, area)
+            if self._idle_cycles:
+                self._idle_area, self._idle_from = area, self.clock
             if self.clock >= self._bsc_due:
                 self._refresh_after()
             words = []

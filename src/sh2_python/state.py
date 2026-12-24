@@ -5,8 +5,9 @@ from dataclasses import dataclass, field
 
 #: Raised when what a :class:`ChipState` holds changes: ``internal``'s integers have no names,
 #: so a state of another layout cannot be read. 1 stands for every state from before the
-#: number (until 2026-12-23); 2 has the watchdog's two read latches.
-STATE_VERSION = 2
+#: number (until 2026-12-23); 2 has the watchdog's two read latches; 3 the
+#: bus controller's last read, for the idle cycles.
+STATE_VERSION = 3
 
 
 def _require_u32(name: str, value: object) -> None:

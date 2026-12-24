@@ -50,5 +50,6 @@ romset and the cartridges come from the user's own collection.
 | `validation/rung2/replay.py` | the rung-2 replay of a MAME bus trace |
 | `scripts/extract_dn_rung4.py` | DN/DP's P2 loops, samples and purge values from the companion into `validation/rung4/dn_p2.json` |
 | `validation/rung4/dn.py`, `sh2asm.py` | the rung-4 run: P2's routines rebuilt (a small assembler for their forms) on a CPS3-like bus |
+| `scripts/seeded_faults.py` | puts one-line faults into a copy of the core and sees that `tests/test_read_cycles.py` catches each |
 | `benchmarks/harness_speed.py` | instructions per second on the minimal harness |
 
