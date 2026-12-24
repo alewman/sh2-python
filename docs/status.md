@@ -67,12 +67,23 @@ core of `d95d35b` in every bus cycle and step (2,000 random programs of 300 step
 | Rule 1's state comes after a buffered write, not beside it | **FITTED** | the manual does not say and leans to "beside". 56 of the 57 of rung 4's loops that tell the two apart (one CPS-3, MEASURED) are nearer with "after"; the loops chose the rule, so they do not confirm it |
 | Rule 2's state behind a buffered write, the same | HYPOTHESIS | no loop has a fill behind a write |
 
-DOC says where a rule comes from, not that the hardware was seen to follow it: the 32X's photograph
-goes against rules 1 and 2 on four reads in a row (below). U26 has the choices one by one.
+**DOC says where a rule comes from, not that it is right.** One photograph of a 32X (32xspd) has
+about half of rules 1 and 2 in runs of reads. Single fills go from 1.2 and 1.5 states short to 0.1
+and 0.5; the rows of four reads from 2.2 to 2.7 short to 1.6 to 2.3 long. So where one read stands
+alone the rules are right, and in a row they are wrong by about as much as leaving them out.
+
+**Three things stand on HYPOTHESIS** under the default:
+
+1. A whole state at **every** read in a row. The manual makes no exception; the photograph wants one.
+2. **No idle cycles in slave mode**, under every slave timing of the Saturn and the 32X.
+3. The **masters of two-chip boards get idle cycles where the bus changed hands**, against HM 7.9's
+   own exception, until the board calls `bsc.bus_released()`. No board does yet.
+
+U26 has the smaller choices one by one.
 
 | Check | Command | Count | Date |
 | --- | --- | --- | --- |
-| Quick suite, no references fetched, CPython 3.14.4 and PyPy 3.11.15 | `python -m pytest` | 1,420 passed, 1 skipped, 3 deselected, on each (`28bd45a`) | 2026-12-24 |
+| Quick suite, no references fetched, CPython 3.14.4 and PyPy 3.11.15 | `python -m pytest` | 1,529 passed, 1 skipped, 3 deselected, on each | 2026-12-24 |
 | Rungs 1 and 4 in full, PyPy | `python -m pytest -m slow tests/test_rung1.py tests/test_rung4.py` | 2 passed (`28bd45a`) | 2026-12-24 |
 | Faults put in on purpose, CPython and PyPy | `python scripts/seeded_faults.py` | 47 of 47 caught, on each (`28bd45a`) | 2026-12-24 |
 | Lint | `python -m ruff check .` | clean | 2026-12-24 |
@@ -81,8 +92,9 @@ goes against rules 1 and 2 on four reads in a row (below). U26 has the choices o
 | Rung 2, cache off, all four games, PyPy | `validation/rung2/replay.py LOG` | `28bd45a`: BC Racers as above; Doom, Knuckles' Chaotix 32,543,515, Virtua Racing Deluxe 31,791,810, nothing attributed | 2026-12-24 |
 | Rung 4's loops on cps3-python's board (one CPS-3; within 2 %) | its `scripts/device_loops.py` | 29 of 38 and 85 of 137 (`28bd45a`), against 26 and 68 on `d4afab5` | 2026-12-24 |
 
-The counts were taken on the tree of `28bd45a` before its history was put in order, code and tests the
-same.
+The counts of the other rows were taken on the code of `28bd45a`. `tests/test_pipeline.py` has since
+counted the bus reads of every figure as well (109 cases): the old figure tests read fetches placed
+and not made, and passed with the trap's fault in; 54 of the new cases fail with it.
 
 The one: `tests/test_devices.py::test_smpc_sshon_releases_the_slave` wants the slave's PC to be
 H'400 at one instant, in a two-instruction loop at H'400 and H'402 that it has entered in both
@@ -92,15 +104,12 @@ That board's test has since been changed to ask where the slave begins.
 **Provisional (2026-12-24)**: on by default; the choices of U26; no state for on-chip module reads.
 
 **32xspd through sega32x-python** (2026-12-24, 380 frames; the core of `05c1c1f` gives the figures of
-2026-11-05 on the same board): goes against rules 1 and 2 as built. One fill an
-iteration comes out right; four reads in a row, 2.2 to 2.7 states too fast before, are now 1.6 to
-2.3 too slow (sparse ROM read, coarse: right before, 3.3 too slow now). Not fitted; table and a
-hypothesis in read-cycles.md.
+2026-11-05 on the same board): the sums above, row by row in read-cycles.md with what was expected
+of each, one row that missed its expectation, and a hypothesis. Nothing was fitted. Sparse ROM read
+is coarse: right before, one step (3.3 states) too slow now.
 
-**Go on here**: whether the rules stay on by default (they are nearer than none on every
-moved row but sparse ROM read); then the boards' long runs on this commit. In the 32X
-and Saturn boards no code says yet when the bus changed hands (`bsc.bus_released()`), so their masters get idle cycles where HM 7.9 has none. The timer's read is
-a plan in read-cycles.md, with a rule that fits all ten measured loops.
+**Go on here**: `bsc.bus_released()` in the 32X and Saturn boards, before their long runs on this
+core are trusted; then those runs. The timer's read is a plan in read-cycles.md, with a rule that fits all ten measured loops.
 
 ## What has not been rerun, and what that leaves open
 

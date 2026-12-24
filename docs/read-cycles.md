@@ -127,7 +127,7 @@ slave mode, IW = 11.
 
 # 32xspd against the photograph
 
-Written 2026-12-24 **before the run** (sega32x-python `1d6e4ec` with this core, 380 frames). The
+Written 2026-12-24 **before the run** (sega32x-python with this core, 380 frames). The
 photograph's loops run from the cache, 16 bytes an iteration; figures are SH-2 clocks an iteration.
 "Recorded" is the run of 2026-11-05 (validation.md); the expectation adds the rules by hand to it.
 A figure is a count of batches in 30 frames, so the photograph itself is only that fine ("step").

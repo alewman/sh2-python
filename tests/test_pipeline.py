@@ -672,6 +672,18 @@ def test_contention_never_moves_a_stage_to_another_slot(fig):
 
 
 @pytest.mark.parametrize("fig", FIGURES, ids=_figure_id)
+def test_every_fetch_a_figure_places_is_made_on_the_bus(fig):
+    """The figures above compare fetches *placed*. One put in a slot already over is in that log
+    and never on the bus (TRAPA's third, until 2026-12-24), so here the bus is the judge: the
+    fetches of the slots that are over, in the order of the slots, and no other."""
+    log, bus = run(fig, contention=True)
+    over = {event[1] for event in log if event[0] == "slot"}
+    placed = sorted((e[1], e[2] & ~3) for e in log if e[0] == "if" and e[3] and e[1] in over)
+    made = [address for address, _, kind in bus if kind & FETCH]
+    assert made == [address for _, address in placed]
+
+
+@pytest.mark.parametrize("fig", FIGURES, ids=_figure_id)
 def test_no_two_stages_of_a_kind_share_a_slot(fig):
     """PM figures 7.2 and 7.3: one stage per slot per instruction, one of each kind per slot."""
     log, _ = run(fig, contention=True)

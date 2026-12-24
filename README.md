@@ -31,9 +31,13 @@ draws, or at a coarser level (`timing="instruction"`). Also: a debugger, traces,
 **Not here.** On-chip module registers cost 1 state an access; Sega's 32X Technical Bulletin #32
 gives minimums of 3 (bus, DMA, divider, break controller), 4 (interrupt, cache and standby
 control) and 11 (timer, watchdog, serial port), so code that polls them runs too fast here
-([the timer's read](docs/read-cycles.md)). The user break controller is a register map only. The timer's external clock pin is
-not sampled; DRAM, pseudo-SRAM and burst-ROM cycle shapes and the bus arbitration between two
-SH-2s are not modelled (a board adds waits itself); standby can end without an NMI or a reset.
+([the timer's read](docs/read-cycles.md)). Reads in a row are about half a state each too slow
+against the one photograph of a 32X; a chip in slave mode makes no idle cycles, and a board with two
+chips must call `bsc.bus_released()` when the bus changes hands, or its master makes some too many
+([changelog](CHANGELOG.md)). The user break controller is a register map only. The timer's external
+clock pin is not sampled; DRAM, pseudo-SRAM and burst-ROM cycle shapes and the bus arbitration
+between two SH-2s are not modelled (a board adds waits itself); standby can end without an NMI or a
+reset.
 Other SuperH chips (SH-1, SH-DSP, SH-4) are not covered. Version 0.1.0.dev0, not on PyPI.
 
 **Not known.** No SH-2 test set captured from a real chip, and no model read from its silicon,
