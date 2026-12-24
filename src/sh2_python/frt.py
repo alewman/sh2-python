@@ -350,14 +350,11 @@ class FRT(Module):
 
     def internal(self) -> tuple[int, ...]:
         """The clock FRC was last counted to, FTCSR as last read, the FTI pin's level and
-        the clocks of the captures in flight (layout 2, S1; layout 1 was the first two)."""
+        the clocks of the captures in flight."""
         return (self._clock, self._flags_read, self.fti, *self._captures)
 
     def load_internal(self, values: tuple[int, ...]) -> None:
-        # A layout-1 state (before S1) has no pin and no capture: FTI at 0, none due.
-        self._clock, self._flags_read = values[0], values[1]
-        self.fti = values[2] if len(values) > 2 else 0
-        self._captures = list(values[3:])
+        self._clock, self._flags_read, self.fti, *self._captures = values
 
 
 __all__ = ["FRT"]

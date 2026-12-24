@@ -34,6 +34,8 @@ states to `chip.wait` and change the pins.
   cache, bus or data array and the decoder; full fetch address, fetches only, no time, not
   in save states.
 - **State**: `chip.capture_state()` and `restore_state()` (a `ChipState`); the FRT's part of
-  `ChipState.internal` holds the FTI level and the captures in flight (a state saved before
-  S1 still loads, with the pin at 0 and nothing due).
+  `ChipState.internal` holds the FTI level and the captures in flight.
+  `ChipState.version` numbers the layout: `restore_state()` refuses any other with a
+  `ValueError` and leaves the chip as it was (2 since 2026-12-23, when the watchdog's two read
+  latches joined; states from before carry no number and are refused too).
 

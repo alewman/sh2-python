@@ -48,7 +48,7 @@ from sh2_python.intc import INTC
 from sh2_python.pipeline import CLASSES, EXCEPTIONS, PLANS, PR_BIT, PipelineMixin, Plan
 from sh2_python.power import Power
 from sh2_python.sci import SCI
-from sh2_python.state import ChipState
+from sh2_python.state import STATE_VERSION, ChipState
 from sh2_python.ubc import UBC
 from sh2_python.wdt import WDT
 
@@ -470,7 +470,11 @@ class SH7604(
         self.restore_state(value)
 
     def restore_state(self, state: ChipState) -> None:
-        """Load a :class:`ChipState` (registers, in-flight state, every module)."""
+        """Load a :class:`ChipState` (registers, in-flight state, every module). One of
+        another layout is refused (``ValueError``) with the chip untouched."""
+        version = getattr(state, "version", 1)  # unset in a pickle from before the number
+        if version != STATE_VERSION:
+            raise ValueError(f"a state of layout {version}, this core reads {STATE_VERSION}")
         self.R = list(state.r)
         self.sr = state.sr & SR_MASK
         self.gbr, self.vbr = state.gbr, state.vbr

@@ -29,8 +29,9 @@ from sh2_python.state import ChipState
 #: per state with the cache on, against ~1.3 us per step (MEASURED, docs/validation.md).
 #: A trace compares cores step by step; loading into a fresh chip is a save state's job.
 TRACE_SCHEMA_VERSION = 4
-#: The ``ChipState`` fields a trace record carries (and compares): all but ``internal``.
-_STATE_KEYS = tuple(f.name for f in fields(ChipState) if f.name != "internal")
+#: The ``ChipState`` fields a trace record carries (and compares): all but ``internal``
+#: and its layout's number.
+_STATE_KEYS = tuple(f.name for f in fields(ChipState) if f.name not in ("internal", "version"))
 _MISSING = object()
 
 

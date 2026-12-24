@@ -178,10 +178,6 @@ def test_save_state_carries_the_pin_and_the_capture_in_flight():
     assert fresh.fti == 0
     at(fresh, 36)
     assert fresh._read(FTCSR, 8) & ICF and icr(fresh) == 4
-    # A layout-1 state (two integers, before S1) loads with the pin at 0, nothing due.
-    old = bare()
-    old.restore_state(state.__class__(internal={"frt": (32, 0)}, clock=32))
-    assert old.frt._captures == [] and old.fti == 0
 
 
 def test_s1_repro_a_sinit_write_takes_the_slaves_ici():

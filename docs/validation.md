@@ -831,7 +831,8 @@ the window; ICF cleared only by read-1-then-write-0, never set by software; ICI 
 VCRC.FICV with TIER.ICIE; two captures in turn; a five-state pulse captured (HYPOTHESIS);
 a reset cancelling a capture in flight; the undriven pin leaving the FRT's internal state
 and next event as they were; a save state carrying the pin and a capture in flight into a
-fresh chip, and a layout-1 state still loading; and the S1 repro: two chips, the master's
+fresh chip, and a layout-1 state still loading (refused since 2026-12-23,
+`ChipState.version`); and the S1 repro: two chips, the master's
 `MOV.W R0,@R1` to H'21000000 pulsing the slave's FTI from inside the master's write
 callback, the slave's ICF set, FICR holding FRC at the capture, and the slave in its ICI
 handler.

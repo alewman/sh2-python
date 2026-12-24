@@ -404,6 +404,36 @@ def test_a_pending_dma_address_error_is_in_the_state():
     assert other._dma_address_error
 
 
+# -- a state of another layout ----------------------------------------------------------
+
+
+def _unversioned(state):
+    """``state`` as a pickle from before ``ChipState.version`` loads: the slot is unset."""
+    old = object.__new__(type(state))
+    for item in dataclasses.fields(state):
+        if item.name != "version":
+            object.__setattr__(old, item.name, getattr(state, item.name))
+    return old
+
+
+@pytest.mark.parametrize("age", ["another number", "no number"])
+def test_a_state_of_another_layout_is_refused_before_anything_is_written(age):
+    """What ``internal`` holds has no names, so a state from before the watchdog's two read
+    latches (2026-12-23) cannot be read. Fails before ``version``: the registers and every
+    module were written, then the watchdog's one value did not unpack."""
+    original = _new(True, "32x", True)
+    _run(original.chip, 1000)
+    saved = original.chip.capture_state()
+    internal = {**saved.internal, "wdt": saved.internal["wdt"][:1]}
+    old = dataclasses.replace(saved, internal=internal)
+    old = _unversioned(old) if age == "no number" else dataclasses.replace(old, version=1)
+    fresh = _new(True, "32x", True)
+    before = fresh.chip.capture_state()
+    with pytest.raises(ValueError, match="layout 1, this core reads 2"):
+        fresh.chip.restore_state(old)
+    assert fresh.chip.capture_state() == before != saved
+
+
 # -- the per-step capture (the debugger's and the trace's) ----------------------------------------
 
 

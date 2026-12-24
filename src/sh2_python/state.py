@@ -3,6 +3,11 @@
 
 from dataclasses import dataclass, field
 
+#: Raised when what a :class:`ChipState` holds changes: ``internal``'s integers have no names,
+#: so a state of another layout cannot be read. 1 stands for every state from before the
+#: number (until 2026-12-23); 2 has the watchdog's two read latches.
+STATE_VERSION = 2
+
 
 def _require_u32(name: str, value: object) -> None:
     if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
@@ -33,6 +38,9 @@ class ChipState:
     ``capture_state(internal=False)``, the debugger's and the trace's per-step capture,
     leaves it empty.
 
+    ``version`` is the layout (``STATE_VERSION``); ``restore_state`` refuses any other
+    before it writes anything.
+
     Rung 1's corpus uses ``r``, ``sr``, ``gbr``, ``vbr``, ``mach``, ``macl``, ``pr``
     and ``pc`` (validation/rung1).
     """
@@ -55,6 +63,7 @@ class ChipState:
     modules: dict[str, dict[str, int]] = field(default_factory=dict)
     dma_address_error: bool = False
     internal: dict[str, tuple[int, ...]] = field(default_factory=dict)
+    version: int = STATE_VERSION
 
     def __post_init__(self) -> None:
         if len(self.r) != 16:
@@ -86,4 +95,4 @@ class ChipState:
         return out
 
 
-__all__ = ["ChipState"]
+__all__ = ["STATE_VERSION", "ChipState"]
