@@ -620,6 +620,24 @@ def test_a_flag_clears_only_after_a_read_since_it_was_set(
         # No read here: a read of 0 would end the old rule's stale read, and hide it.
 
 
+def test_an_ssr_flag_clears_only_after_a_read_since_it_was_set():
+    """HM 13.2.7: "cleared to 0 when software reads TDRE after it has been set to 1, then
+    writes 0", RDRF the same. Before 2026-12-23 the first round's read served every later one."""
+    chip, _ = bare()
+    sent = []
+    chip.on_txd = lambda byte, clock: sent.append(byte)
+    ssr = 0xFFFFFE04
+    chip._write(0xFFFFFE02, 8, 0x30)  # SCR: TE, RE
+    for n in range(1, 4):
+        chip._write(0xFFFFFE03, 8, n)  # TDR
+        chip.sci.receive(n)
+        chip._write(ssr, 8, 0)
+        assert (len(sent), chip.sci.ssr & 0x40) == (n - 1, 0x40)  # unread: neither clears
+        chip._read(ssr, 8)
+        chip._write(ssr, 8, 0)
+        assert (sent[-1], chip.sci.ssr & 0x60) == (n, 0)
+
+
 def test_the_read_flags_are_in_the_save_state():
     """OVF read as 1, then saved: the loaded chip's 0 clears it, as the original's."""
     chip, _ = bare()

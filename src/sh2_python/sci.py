@@ -95,6 +95,7 @@ class SCI(Module):
             # TDRE, RDRF, ORER, FER, PER clear only where 0 is written after reading 1;
             # TEND and MPB are read-only; MPBT is read/write (HM 13.2.7).
             cleared = ~value & self._ssr_read & 0xF8
+            self._ssr_read &= ~cleared  # a flag set again must be read again
             self.ssr = (self.ssr & ~cleared & ~0x01) | (value & 0x01)
             if cleared & TDRE and self.scr & 0x20:  # TE: the byte in TDR goes out
                 callback = self.chip.on_txd
