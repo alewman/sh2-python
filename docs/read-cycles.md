@@ -151,7 +151,7 @@ If the four loops of four reads come out above the hardware by much more than th
 photograph contradicts that (rule 1 by the uncached pair, rule 2 by the sparse pair). Rule 3 is not
 tried by any of these loops. Nothing will be fitted to the outcome.
 
-## What came out (core `b61ce2a`, one run, 380 frames, 744 s)
+## What came out (one run, 380 frames, 744 s)
 
 | Loop | hardware | recorded | expected | **this core** | against hardware, before | now |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -167,8 +167,8 @@ tried by any of these loops. Nothing will be fitted to the outcome.
 | SDRAM-VRAM copy | 46.59 | 41.44 | 41.4 to 42.4 | **41.59** | -5.2 | -5.0 |
 | ROM-VRAM copy | 101.36 | 93.75 | 94.75 | **94.94** | -7.6 | -6.4 |
 
-The core before the branch (`042d60f`), run again on this same board, gives the "recorded" column to
-the figure, so every difference is the core's. After the trap's mend (`f2d22ee`): this column again.
+The core before the rules (`05c1c1f`'s), run again on this same board, gives the "recorded" column to
+the figure, so every difference is the core's. With and without the trap's fetch (`d95d35b`): the same.
 One row missed its expectation: sparse ROM uncached is a state above it (four steps): five states more than before for four reads. Not explained.
 
 **The photograph goes against rules 1 and 2 as they are built.** One fill an iteration comes out
