@@ -276,6 +276,18 @@ def test_a_moved_pc_and_a_bare_state_carry_nothing():
     assert chip.step() == 1
 
 
+@pytest.mark.parametrize("level", LEVELS)
+def test_a_pc_moved_before_the_capture_is_moved_in_the_state(level):
+    """Every level: nothing fetched for the old stream may run at the new address."""
+    chip, fresh = _before_the_use(level), _before_the_use(level)
+    chip.pc = CODE + 8  # ADD #1,R0: the load's result, and another longword
+    fresh.restore_state(chip.capture_state())
+    fresh.bsc.cycle_states[:] = chip.bsc.cycle_states  # the test's own, not a register's
+    assert fresh.capture_state() == chip.capture_state()
+    turns = [[(c.step(), c.clock, c.pc, c.R[0]) for _ in range(6)] for c in (chip, fresh)]
+    assert turns[0] == turns[1]
+
+
 def test_an_exception_leaves_the_handler_nothing_carried():
     states = []
     for after_the_load in (True, False):

@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 #: Raised when what a :class:`ChipState` holds changes: ``internal``'s integers have no names,
 #: so a state of another layout cannot be read. 1 stands for every state from before the
 #: number (until 2026-12-23); 2 has the watchdog's two read latches; 3 the
-#: bus controller's last read, for the idle cycles; 4 the timing level by name.
+#: bus controller's last read, for the idle cycles; 4 the timing level by name, and in
+#: ``pipeline`` the PC its slots belong to (a host may move ``pc`` before the capture).
 STATE_VERSION = 4
 
 

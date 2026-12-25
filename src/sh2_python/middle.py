@@ -14,20 +14,23 @@ instruction level. It is **not** the pipeline level and must not be called equal
 - ``_p_lu_dest``: the register that MA loads (a mask, 0 for none);
 - ``_p_mm_end``: the clock at which the multiplier is free.
 
-**The rule**, on top of the instruction level's (all DOC, by the pipeline's reading of them,
-docs/timing.md):
+**The rule**, on top of the instruction level's. The first three are DOC, by the pipeline
+level's reading of the sections named (docs/timing.md). The last three say how this level
+places states without a slot table; no manual says them: OBSERVED against the pipeline level.
 
 - One state before EX when the last MA is in EX's slot and that slot splits: EX uses the
   loaded register (PM 7.5), or a new longword is fetched in it (PM 7.4). A longword is new at
   an instruction on a longword boundary, or in a delay slot whose branch goes to the second
   half of one; an instruction that holds the next one's ID (``stall``) has no such fetch.
 - One state inside an instruction of several slots whose own MA meets such a fetch (PM 7.4).
-- An MA that needs the multiplier lasts until the running ``mm`` ends (PM 7.7.2). ``MAC``
-  takes its slots (2), not table 7.2's 3, which holds one split.
-- Every access is made at its own MA slot, counted from EX, and the instruction ends its
-  states after EX: the clock may step back over an access that runs on in the next slot, as
-  the pipeline's cursor does.
-- A fetch's first state lies under an earlier instruction's slots; its others are this one's.
+- An MA that needs the multiplier lasts until the running ``mm`` ends (PM 7.7.2).
+- OBSERVED: ``MAC`` takes its slots (2) and pays its splits by the rules above. Table 7.2
+  gives 3; that the third is one split is our reading.
+- OBSERVED: every access is made at its own MA slot, counted from EX, and the instruction
+  ends its states after EX: the clock may step back over an access that runs on in the next
+  slot, as the pipeline's cursor does.
+- OBSERVED: a fetch's first state lies under an earlier instruction's slots; its others are
+  this one's.
 
 **Left out**, as at the instruction level: the words fetched and dropped after a taken branch,
 ``TRAPA`` or an exception (PM 7.7.5, 7.7.7: their bus cycles and line fills are not made), a

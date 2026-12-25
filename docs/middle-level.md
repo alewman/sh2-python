@@ -7,8 +7,12 @@ specification of the chip's timing. **Middle is a better instruction level. It i
 pipeline level, and no text may call it equal to it.**
 
 **Why.** The Saturn boards run at the instruction level, where code that loads and stores is too
-fast. *Loaded* (USA) hangs there: it times its waits by counted loops. At `"pipeline"` it runs,
-at 34 to 87 % more CPU time in saturn-rust-fast.
+fast. *Loaded* (USA) hangs there. OBSERVED on saturn-python and scratch builds of saturn-rust-fast:
+its slave CPU takes one interrupt for ever, because the master's write that raises it comes before
+the slave has left V-blank, and its LOADING never ends. The master spaces that sequence with loops
+of 3,000 turns that load and store (read in scratch), and at the instruction level the sequence
+is 17 to 19 microseconds too short. At `"middle"` and `"pipeline"` its demo comes. That the loops are the whole cause is our reading, not a proof.
+`"pipeline"` costs 34 to 87 % more CPU time in saturn-rust-fast.
 
 **Evidence.** OBSERVED against our own pipeline level; and the loops that judge that level run
 here too: 67 of the 68 MEASURED on one CPS-3 lie in the measured spread, with the same one
@@ -36,7 +40,9 @@ The cache-off rows are with `read_cycles=False` (the manual's one-state memory).
 a case, `read_cycles` on): none differs from the pipeline with fast or with slow data, cached or
 through the cache-through mirror; the instruction level differs in 203 to 235. With the cache **off**
 (seed 21, 100 loops, no `TRAPA`): middle differs in 72 with one-state memory and 88 with slow memory,
-mean error 4.4 % and 8.0 % (instruction 80 and 89, 8.4 % and 10.0 %).
+mean error 4.4 % and 8.0 % (instruction 80 and 89, 8.4 % and 10.0 %). It grows with the fetch's
+waits: an independent review (2026-12-24) found a mean of 14 to 16 % with 7 waits on the fetch and none on
+data. One loop there: `BF` to the next line, `ADD`, `DT`, `BF`: 39 pipeline, 23 middle, 23 instruction.
 
 Earlier notes give `TRAPA` as a difference of one state. That was the pipeline's own fault, corrected
 in `d95d35b` (a trap's third fetch in a slot already over).

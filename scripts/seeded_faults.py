@@ -170,6 +170,8 @@ FAULTS = [
     ("middle: a refetch keeps them", PIPE,
      "        self._p_lu_dest = 0\n        self._p_lu_slot = -1\n        self._fl0",
      "        self._p_lu_dest = 0\n        self._fl0", 0),
+    ("a state forgets that the host moved the PC", PIPE,
+     "self._p_pc = ring[48]", "self._p_pc = self.pc", 0),
     ("middle: a state does not name its level", CPU, "            timing=self.timing,\n", "", 0),
     ("middle: another level's state is taken", CPU,
      'if state.pipeline and state.timing not in ("", self.timing):', "if False:", 0),

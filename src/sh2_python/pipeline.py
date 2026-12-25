@@ -506,6 +506,7 @@ class PipelineMixin:
             self._p_fetch_line, self._p_mm_end, self._p_lu_dest, self._p_lu_slot,
             self._fl0, self._fv0, self._fl1, self._fv1,
             self._wb_end, self._ccr_at, self._ccr_value, *ring,
+            self._p_pc,  # not ``pc`` when the host has moved the PC since the last step
         )  # fmt: skip
 
     def _load_pipeline_state(self, values: tuple[int, ...]) -> None:
@@ -524,7 +525,7 @@ class PipelineMixin:
             self._p_if[i], self._p_ma[i], self._p_lu[i] = ring[3 * k : 3 * k + 3]
         self._p_ma_left = 0
         self._p_ma_open = -1
-        self._p_pc = self.pc
+        self._p_pc = ring[48]
 
 
 __all__ = [

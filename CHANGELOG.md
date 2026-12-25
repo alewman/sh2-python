@@ -23,5 +23,6 @@ What a board or a program that uses this core will notice. The full record is
   fetch and multiplier stalls between instructions ([docs/middle-level.md](docs/middle-level.md)). The
   default and the other two levels do not change.
 - **Save states have layout 4** and name their timing level (`ChipState.timing`): one with something in
-  flight is refused at another level.
+  flight is refused at another level. A host's change of `chip.pc` between the last step and the
+  capture is in the state now; the chip that loaded it kept the old stream's fetches.
 - New in a data callback: `chip.access_width`, the width of the access the bus cycle belongs to.
